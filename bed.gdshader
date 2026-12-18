@@ -29,7 +29,12 @@ void fragment() {
 	float pool = smoothstep(0.0, 1.25, -point.y);
 	float light = mix(1.0, 0.68, damp) + caustic * 0.72 * sunlight * damp * (1.0 - pool);
 	ALBEDO = mix(pebbles, dirt, inland) * (0.58 + shade.x * 0.65) * light;
-	ALBEDO *= 1.0 - 0.73 * smoothstep(23.0, 68.0, length(point.xz));
+	float distance_m = length(point.xz);
+	// Break up the exposed gravel below roots and the dark waterline on the opposite shore.
+	float margin = (1.0 - smoothstep(0.0, 0.42, abs(point.y))) * smoothstep(7.0, 18.0, distance_m);
+	float algae = smoothstep(0.36, 0.62, shade.y + pebbles.g * 0.24);
+	ALBEDO *= mix(vec3(1.0), vec3(0.39, 0.57, 0.29), margin * algae);
+	ALBEDO *= 1.0 - (0.68 + shade.y * 0.21) * smoothstep(21.0, 58.0, distance_m);
 	NORMAL_MAP = mix(texture(gravel_normal, uv).rgb, texture(earth_normal, uv * 0.62).rgb, inland);
 	ROUGHNESS = mix(0.92, 0.61, damp);
 	SPECULAR = 0.19;
