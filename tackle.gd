@@ -190,7 +190,7 @@ func animate(river, dt: float, winding: bool) -> void:
 		S.LAND:
 			var lift := smoothstep(0, 0.77, t)
 			wrist += Vector2(138, -256) * lift - Vector2(109, 69) * (1.0 - lift)
-			target += Vector2(198, -622) * lift - Vector2(210, 98) * (1.0 - lift)
+			target += Vector2(32, -516) * lift - Vector2(210, 98) * (1.0 - lift)
 			strain = 0.78 * (1 - lift)
 			var lower := smoothstep(SUPPORTED, ROD_AWAY - 0.04, t)
 			wrist += Vector2(137, 882) * lower
@@ -371,8 +371,8 @@ func animate_reel(root: Vector3, aim: Vector3, flick: float) -> void:
 	var axis := Basis.looking_at((aim - root).normalized(), Vector3.UP)
 	var roll := 0.035 + 0.021 * sin(clock * 1.7) - 0.17 * windup - 0.13 * flick
 	if game.state == S.LAND:
-		# Supinate slightly as the rod comes up, then settle it back onto the forearm.
-		roll -= 0.19 * smoothstep(0.12, 0.78, game.age) * (1.0 - smoothstep(1.04, 1.67, game.age))
+		# Roll the reel inward as the elbow lifts, then level it as the lure drops.
+		roll += 0.36 * smoothstep(0.12, 0.78, game.age) * (1.0 - smoothstep(1.04, 1.67, game.age))
 	if game.boost_strength() > 0.0:
 		var pulse := 1.0 - game.boost / Fishing.BOOST_TIME
 		roll -= 0.085 * sin(TAU * pulse) * (1.0 - pulse)
