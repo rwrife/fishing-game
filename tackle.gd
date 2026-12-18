@@ -86,6 +86,7 @@ func _ready() -> void:
 	angler.set_shader_parameter("skin_normal", preload("res://art/angler_normal.webp"))
 	angler.set_shader_parameter("skin_surface", preload("res://art/angler_surface.webp"))
 	angler.set_shader_parameter("twill", preload("res://art/fabric.webp"))
+	angler.set_shader_parameter("mottling", preload("res://art/surface.png"))
 	for pose: Node3D in [grip, hand, pinch, support, cradle]:
 		var mesh: MeshInstance3D = pose.get_node("Skeleton3D/skin")
 		mesh.material_override = angler
