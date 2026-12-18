@@ -5,6 +5,7 @@ uniform sampler2D skin_color : source_color, repeat_disable, filter_linear_mipma
 uniform sampler2D skin_normal : hint_normal, repeat_disable, filter_linear_mipmap_anisotropic;
 uniform sampler2D skin_surface : repeat_disable, filter_linear_mipmap;
 uniform sampler2D twill : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D mottling : repeat_enable, filter_linear_mipmap;
 
 void vertex() {
 	// Bias just the caster, not the hand-to-tackle contact in the camera pass.
@@ -20,6 +21,18 @@ float freckles(vec2 patch) {
 	float radius = 0.05 + cell.x * 0.11;
 	float r = distance(fract(patch), cell.xy * 0.66 + 0.17);
 	return smoothstep(0.82, 1.0, cell.z) * (1.0 - smoothstep(radius * 0.4, radius, r));
+}
+
+float fine_hair(vec2 uv) {
+	vec2 grid = uv * vec2(52.0, 128.0);
+	vec3 p = fract(floor(grid).xyx * vec3(0.233, 0.173, 0.137));
+	p += dot(p, p.zyx + 31.71);
+	vec3 seed = fract((p.xyy + p.yzz) * p.zxy);
+	vec2 d = fract(grid) - 0.5;
+	float u = d.x + d.y * (0.12 + seed.y * 0.36) + d.y * d.y * 0.41 + 0.34 * (seed.x - 0.5);
+	float aa = max(0.015, fwidth(u));
+	float strand = 1.0 - smoothstep(0.0, aa, abs(u));
+	return strand * min(1.0, 0.033 / aa) * (1.0 - smoothstep(0.14, 0.46, abs(d.y))) * smoothstep(0.45, 0.89, seed.z);
 }
 
 void fragment() {
@@ -45,6 +58,12 @@ void fragment() {
 		float tips = clamp(2.0 * (1.0 - COLOR.a), 0.0, 1.0);
 		float occlusion = mix(0.46, 1.0, COLOR.r);
 		skin = mix(skin, max(skin, vec3(0.56, 0.37, 0.28)), 0.42 * tips);
+		float arm = smoothstep(-0.012, 0.047, UV2.y);
+		vec2 field = texture(mottling, UV2 * vec2(2.0, 6.0)).rg - 0.5;
+		float vein = sin(TAU * (3.0 * UV2.x + UV2.y * 0.48 + field.x * 0.14));
+		vein = smoothstep(0.925, 0.998, vein) * smoothstep(-0.26, 0.29, field.y);
+		skin *= 1.0 + arm * (field.y * vec3(0.11, 0.19, 0.23) - vein * vec3(0.091, 0.038, 0.025));
+		skin *= 1.0 - arm * fine_hair(UV2) * vec3(0.69, 0.76, 0.78);
 		// Blood flow at flexed knuckles and compression around the grip.
 		vec3 flush = mix(vec3(1.0), vec3(1.02, 0.79, 0.71), COLOR.g);
 		vec3 tan = mix(vec3(1.0), vec3(0.82, 0.74, 0.68), smoothstep(0.71, 1.0, COLOR.b));
@@ -52,7 +71,7 @@ void fragment() {
 		NORMAL_MAP = texture(skin_normal, UV).rgb;
 		NORMAL_MAP_DEPTH = 0.35 + 0.08 * tips - 0.13 * palm;
 		BACKLIGHT = vec3(0.085, 0.038, 0.023) * occlusion;
-		ROUGHNESS = clamp(surface.r - 0.14, 0.44, 0.78);
+		ROUGHNESS = clamp(surface.r - 0.14 + field.x * 0.24 * arm, 0.44, 0.78);
 		SPECULAR = (0.19 + 0.15 * surface.g) * occlusion;
 	}
 }

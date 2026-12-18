@@ -19,6 +19,7 @@ ART = Path(__file__).resolve().parents[1]
 Z = Vector((0, 0, 1))
 X = Vector((1, 0, 0))
 Y = Vector((0, -1, 0))
+GRIP_SHIFT = Vector((.004, .008, .006))
 DIGITS = ('Thumb', 'Index', 'Middle', 'Ring', 'Pinky')
 
 # Flexion at each knuckle in degrees, relative to the previous phalanx.
@@ -222,7 +223,7 @@ def sculpt(name, skin, axis, wrist):
             # The wrist stays elliptical between the two bony prominences.
             side = radial.normalized().dot(radial_side)
             styloid = math.exp(-((along - .009 + .005 * side) / .014) ** 2) * side**6
-            profile = radial * (t * bulk) + radial.normalized() * .0026 * styloid * influence
+            profile = radial * (t * bulk) + radial.normalized() * .0022 * styloid * influence
             v.co = wrist + Quaternion().slerp(turn, t) @ (v.co - wrist + profile)
             # A soft tissue envelope across the radius and ulna, not the
             # compressed tendon furrows of the flexed source pose.
@@ -233,7 +234,9 @@ def sculpt(name, skin, axis, wrist):
             if across.length > .001:
                 v.co += across.normalized() * (radius - across.length) * fill * .54 * influence
             if name == 'grasp':
-                v.co += Vector((.002, .008, .003)) * smooth(-.064, .03, along) * influence
+                v.co += GRIP_SHIFT * smooth(-.064, .03, along) * influence
+                base = math.exp(-((section + .006) / .033)**2)
+                v.co += radial_side * (.006 * base * max(0, side)**2 * influence)
         if along > -.032 and thumb + finger < .01:
             palm = 1 - smooth(-.025, 0, along)
             flex = smooth(0, .026, along)
@@ -263,7 +266,7 @@ def sculpt(name, skin, axis, wrist):
     if name == 'grasp':
         heel = [v for v in bm.verts if -.042 < (v.co-wrist).dot(axis) < .072
                 and v.co.x > .034 and (v.co-wrist).length < .086]
-        for _ in range(12):
+        for _ in range(17):
             bmesh.ops.smooth_vert(bm, verts=heel, factor=.46, use_axis_x=True, use_axis_y=True, use_axis_z=True)
     if name in ('support', 'pinch'):
         palm = [v for v in bm.verts if v[layer].get(groups['Palm'], 0) > .33]
@@ -354,10 +357,9 @@ def build(name, original):
     bpy.ops.object.mode_set(mode='EDIT')
     edit = rig.data.edit_bones
     if name == 'grasp':
-        shift = Vector((.002, .008, .003))
-        wrist += shift
+        wrist += GRIP_SHIFT
         for joint in ('Palm', 'Forearm'):
-            edit[joint].translate(shift)
+            edit[joint].translate(GRIP_SHIFT)
     carpus = edit.new('Carpus')
     carpus.parent = edit['Palm']
     carpus.head = wrist
@@ -374,11 +376,26 @@ def build(name, original):
         bone.roll = edit['Forearm'].roll
     bpy.ops.object.mode_set(mode='OBJECT')
     sleeve(skin, axis, wrist)
+    # Map the forearm lengthwise so the pigment and hairs follow the skin.
+    mesh = skin.data
+    detail = mesh.uv_layers.new(name="Forearm", do_init=False)
+    mesh.uv_layers.active_index = 0
+    side = axis.orthogonal().normalized()
+    up = side.cross(axis)
+    coords = []
+    for v in mesh.vertices:
+        p = v.co - wrist
+        coords.append((math.atan2(p.dot(up), p.dot(side)) / math.tau, 1 - p.dot(axis)))
+    for face in mesh.polygons:
+        values = [coords[i] for i in face.vertices]
+        seam = max(values)[0] - min(values)[0] > .5
+        for i, (u, v) in zip(face.loop_indices, values):
+            detail.data[i].uv = (u + int(seam and u < 0), v)
     bpy.ops.object.select_all(action='DESELECT')
     rig.select_set(True)
     skin.select_set(True)
     bpy.ops.export_scene.gltf(filepath=str(ART / f'{name}.glb'), use_selection=True,
-                              export_animations=False, export_materials='NONE',
+                              export_animations=False, export_materials='NONE', export_texcoords=True,
                               export_vertex_color='ACTIVE', export_armature_object_remove=True)
 
 
