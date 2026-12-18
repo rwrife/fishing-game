@@ -2,18 +2,19 @@ extends Node3D
 
 const Geo := preload("res://geometry.gd")
 const Bank := preload("res://bank.gd")
+var ground := ShaderMaterial.new()
 
 
 func _ready() -> void:
 	var point := preload("res://art/peninsula.glb").instantiate()
 	add_child(point)
-	var ground := ShaderMaterial.new()
 	ground.shader = preload("res://shingle.gdshader")
 	ground.set_shader_parameter("gravel", preload("res://art/ganges_river_pebbles.webp"))
 	ground.set_shader_parameter("gravel_normal", preload("res://art/ganges_river_pebbles_normal.webp"))
 	ground.set_shader_parameter("sand", preload("res://art/forest_ground_04.webp"))
 	ground.set_shader_parameter("sand_normal", preload("res://art/forest_ground_04_normal.webp"))
 	ground.set_shader_parameter("noise_map", preload("res://art/surface.png"))
+	ground.set_shader_parameter("waves", preload("res://art/wavelets.png"))
 	ground.set_shader_parameter("contact", preload("res://art/peninsula_ao.png"))
 	point.get_node("Shingle").material_override = ground
 	var flint := ShaderMaterial.new()

@@ -25,26 +25,29 @@ func set_species(index: int) -> void:
 		return
 	species = index
 	if model:
-		model.free()
+		model.hide()
+		model.queue_free()
 	# Only the displayed catch needs resident meshes and mip chains on the web.
 	var path: String = "res://art/fish/" + SPECIES[index]
 	model = load(path + ".glb").instantiate()
-	add_child(model)
 	bones = model.get_node("Fish/Skeleton3D")
 	var mesh: MeshInstance3D = bones.get_node("Anatomy")
-	var atlas := load(path + ".webp")
-	var relief := load(path + "_normal.webp")
+	# A wild fish and a hooked fish can share the same mesh and atlas.
 	for i in mesh.mesh.get_surface_count():
+		var original := mesh.mesh.surface_get_material(i)
+		if original is ShaderMaterial: continue
 		var mat := ShaderMaterial.new()
-		if mesh.mesh.surface_get_material(i).resource_name == &"Fins":
+		mat.resource_name = original.resource_name
+		if original.resource_name == &"Fins":
 			mat.shader = preload("res://art/fish/fins.gdshader")
 			# Keep translucent fins in front of the water's screen-space refraction pass.
 			mat.render_priority = 1
 		else:
 			mat.shader = preload("res://art/fish/skin.gdshader")
-		mat.set_shader_parameter("atlas", atlas)
-		mat.set_shader_parameter("relief", relief)
-		mesh.set_surface_override_material(i, mat)
+		mat.set_shader_parameter("atlas", load(path + ".webp"))
+		mat.set_shader_parameter("relief", load(path + "_normal.webp"))
+		mesh.mesh.surface_set_material(i, mat)
+	add_child(model)
 	var anchors: Dictionary = mesh.get_meta("extras")
 	grip = Vector3(0.974, -anchors.grip_depth, 0)
 	belly = Vector3(0.42, -anchors.belly_depth, 0)

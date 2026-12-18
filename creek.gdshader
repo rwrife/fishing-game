@@ -18,6 +18,8 @@ uniform vec2 strike;
 uniform vec2 bait;
 uniform float disturbance;
 uniform float splash_power = 1.0;
+uniform vec3 skaters[3];
+uniform vec3 rise = vec3(0.0, 0.0, 10.0);
 uniform float impact = 10.0;
 varying vec3 world;
 
@@ -110,12 +112,27 @@ void fragment() {
 		float wake = disturbance * exp(-d * 2.67);
 		slope += normalize(trail + 0.00001) * wake * sin(d * 32.0 - clock * 9.4) * 0.44;
 		float foam_radius = (0.15 + 0.49 * smoothstep(0.0, 0.57, age)) * power;
-		float churn = exp(-radius / foam_radius - 1.4 * age) * fade * 3.4 + wake;
+		float churn = exp(-radius / foam_radius - 1.65 * age) * fade * 2.3 + wake * 0.68;
 		vec2 bubbles = texture(surface, delta * 1.16 + slope * 0.58 + clock * 0.068).rg;
-		foam += smoothstep(0.48, 0.91, bubbles.x + churn * 0.36) * min(1.0, churn * 2.4) * (bubbles.y + 0.37);
+		foam += smoothstep(0.47, 0.93, bubbles.x + churn * 0.3) * min(1.0, churn * 2.2) * (bubbles.y + 0.29);
 		foam += fade * exp(-abs(ring) * 21.0 - age * 1.74) * smoothstep(0.24, 0.78, bubbles.y);
 	}
 
+	if (range_m < 4.7) {
+		for (int i = 0; i < 3; i++) {
+			vec2 v = p - skaters[i].xy;
+			float age = skaters[i].z;
+			float ring = length(v) - (0.024 + age * 0.21);
+			slope += normalize(v + 0.00001) * (0.098 * sin(ring * 182.0) * exp(-abs(ring) * 34.0) * (1.0 - age));
+		}
+	}
+	if (rise.z < 1.9) {
+		vec2 v = p - rise.xy;
+		float ring = length(v) - rise.z * 1.11 - 0.11;
+		float pulse = exp(-abs(ring) * 9.1 - rise.z * 1.55);
+		slope += normalize(v + 0.00001) * (0.37 * pulse * sin(ring * 41.0));
+		foam += pulse * rolls.b + exp(-length(v) * 3.6 - rise.z * 2.7) * rolls.a;
+	}
 	vec3 normal = normalize(vec3(slope.x, 1.0, slope.y));
 	float angle = clamp(dot(normal, eye), 0.0, 1.0);
 	float fresnel = 0.078 + 0.91 * pow(1.0 - angle, 3.71);

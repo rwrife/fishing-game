@@ -51,6 +51,8 @@ func check_sun() -> void:
 		river._process(0.0)
 		check(sun.global_basis.z.is_equal_approx(direction) and sun.light_color == color and sun.light_energy == energy,
 			"Turning from river to lake must not change the sun")
+		for surface: ShaderMaterial in [river.creek.sky, river.creek.lake]:
+			check(direction.is_equal_approx(surface.get_shader_parameter("sun")), "The water and sky must use the same world-space sun")
 		if sky == Fishing.Weather.FAIR: daylight = direction
 		if sky == Fishing.Weather.SUNSET: check(direction.y < daylight.y, "Golden hour must lower the sun")
 	g.yaw = original
@@ -78,6 +80,22 @@ func check_fish_rigs() -> void:
 	check(models.size() == Fishing.SPECIES.size(), "Each catch needs its own rigged model")
 
 
+func check_wild_rise() -> void:
+	var g: Fishing = river.game
+	var wildlife: Node3D = river.creek.wildlife
+	g.yaw = -65
+	var previous: float = wildlife.rise_at
+	wildlife.next_rise = river.clock
+	river._process(0.05)
+	check(wildlife.rise_at == previous, "Wild feeding jumps belong on the lake")
+	g.yaw = 65
+	for i in 37: river._process(0.05)
+	check(wildlife.hunter.visible and wildlife.hunter.position.y > 0.2, "The lake fish must break the surface to catch a flying insect")
+	for i in 15: river._process(0.05)
+	check(not wildlife.hunter.visible and wildlife.impacts == 2, "A feeding jump should make separate takeoff and reentry splashes")
+	check(g.state == S.READY and g.landed == 0 and g.score == 0, "Wild feeding must not hook or award a fish")
+
+
 func _initialize() -> void:
 	run.call_deferred()
 
@@ -96,6 +114,7 @@ func run() -> void:
 	var g: Fishing = river.game
 	check(not river.title and g.landed == 0 and g.state == S.READY, "Start must reset the demo")
 	check_sun()
+	check_wild_rise()
 	tap(1, Vector2(103, 720), true)
 	tap(1, Vector2(103, 720), false)
 	tap(1, Vector2(130, 65), true)

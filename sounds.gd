@@ -2,6 +2,8 @@ extends Node
 
 const CLIPS := {
 	"creek": preload("res://audio/creek.ogg"),
+	"riffles": preload("res://audio/riffles.ogg"),
+	"insects": preload("res://audio/insects.ogg"),
 	"rain": preload("res://audio/rain.ogg"),
 	"reel": preload("res://audio/reel.ogg"),
 	"click": preload("res://audio/click.ogg"),
@@ -10,19 +12,54 @@ const CLIPS := {
 	"win": preload("res://audio/win.ogg"),
 	"splash": preload("res://audio/splash.ogg"),
 }
+const BIRDS := [preload("res://audio/warbler.ogg"), preload("res://audio/wren.ogg")]
+const FROGS := [preload("res://audio/bullfrog.ogg"), preload("res://audio/chorus.ogg")]
 
 var players := {}
+var bird := AudioStreamPlayer3D.new()
+var frog := AudioStreamPlayer3D.new()
+var bird_in := 2.1
+var frog_in := 6.8
 
 
 func _ready() -> void:
 	for key in CLIPS:
 		var player := AudioStreamPlayer.new()
 		var clip: AudioStreamOggVorbis = CLIPS[key]
-		clip.loop = key in ["rain", "creek", "reel"]
+		clip.loop = key in ["rain", "creek", "reel", "riffles", "insects"]
 		player.stream = clip
 		add_child(player)
 		players[key] = player
-	play("creek", -8)
+	for voice in [bird, frog]:
+		voice.unit_size = 8.0
+		voice.panning_strength = 0.72
+		add_child(voice)
+	play("creek", -11)
+	play("riffles", -10)
+	play("insects", -10)
+
+
+func ambience(dt: float, weather: Vector3, yaw: float) -> void:
+	var dusk := weather.z
+	var rain := weather.y
+	players.riffles.volume_db = lerpf(-7.0, -18.0, smoothstep(-60, 70, yaw)) + rain * 2.0
+	players.insects.volume_db = -11.0 + 6.0 * dusk - 12.0 * rain
+	bird_in -= dt * (1.0 + weather.x * 0.45 - 0.87 * rain - 0.48 * dusk)
+	frog_in -= dt * (1.0 + 1.02 * dusk + 0.69 * rain)
+	if bird_in <= 0:
+		bird_in = randf_range(6.1, 14.2)
+		bird.stream = BIRDS.pick_random()
+		bird.position = Vector3(randf_range(-9, 9), randf_range(3, 8), randf_range(-15, -9))
+		bird.pitch_scale = randf_range(0.84, 1.13)
+		bird.volume_db = randf_range(-8, -3) - rain * 12
+		bird.play()
+	if frog_in <= 0:
+		frog_in = randf_range(9.3, 20.0)
+		frog.stream = FROGS.pick_random()
+		frog.position = Vector3(randf_range(-9, -4), 0.12, randf_range(-7, 2))
+		frog.pitch_scale = randf_range(0.81, 1.09)
+		frog.volume_db = randf_range(-13, -8) + 3.0 * dusk + 3.0 * rain
+		frog.play()
 
 
 func play(key: String, volume := -5.0, pitch := 1.0) -> void:

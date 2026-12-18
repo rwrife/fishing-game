@@ -19,10 +19,10 @@ func _ready() -> void:
 
 func swim(i: int, clock: float) -> Vector3:
 	var school := i / COUNT
-	var phase := 0.68 * clock + school * 3.6 + 0.11 * sin(i * 0.7)
-	var angle: float = SCHOOLS[school] + 0.19 * sin(phase) + 0.037 * cos(i * 2.4) + 0.021 * (i % COUNT - 3.5)
+	var phase := 0.68 * clock + school * 3.6 + 0.18 * sin(i * 0.7 + 0.84 * clock)
+	var angle: float = SCHOOLS[school] + 0.19 * sin(phase) + 0.052 * cos(i * 2.4) + 0.021 * (i % COUNT - 3.5)
 	var distance := 3.43 + 0.21 * cos(phase) + 0.22 * sin(i * 2.4) + 0.06 * sin(i + clock * 2.3)
-	return Geo.polar(angle, distance, -0.105 + 0.035 * sin(i + clock * 1.3))
+	return Geo.polar(angle, distance, -0.229 + 0.096 * sin(i * 4.27 + clock * 1.34) + 0.041 * sin(phase))
 
 
 func animate(clock: float, hit: Vector3, age: float) -> void:
@@ -35,9 +35,10 @@ func animate(clock: float, hit: Vector3, age: float) -> void:
 		var dart := (1.0 - smoothstep(0.15, 1.8, away.length())) * scatter
 		away.y = 0
 		away = away.normalized()
-		point += away * dart * 0.43
-		point.y -= dart * 0.036
+		point += away * dart * 0.31
+		point.y = maxf(point.y - dart * 0.085, -0.08 - 0.5 * maxf(0, point.length() - 2.65))
 		heading += away * dart * 0.042 * (1.0 - smoothstep(0.24, 0.61, age))
 		var axis := Basis(Vector3.UP, atan2(-heading.z, heading.x))
-		var length := 0.091 + 0.023 * sin(i * 3.72)
+		axis = axis.rotated(axis.x, 0.23 * sin(3.24 * clock + i * 2.23))
+		var length := 0.086 + 0.026 * sin(i * 3.72)
 		multimesh.set_instance_transform(i, Transform3D(axis.scaled(Vector3.ONE * length), point))

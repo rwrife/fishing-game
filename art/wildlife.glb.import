@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://sw282bgyvj2"
-path="res://.godot/imported/copse.glb-8605d74d7f39a1bb4cb5adfacc466da7.scn"
+uid="uid://c28x0knv1niiy"
+path="res://.godot/imported/wildlife.glb-c42574466299ebb2fa122ae965e7cda1.scn"
 
 [deps]
 
-source_file="res://art/copse.glb"
-dest_files=["res://.godot/imported/copse.glb-8605d74d7f39a1bb4cb5adfacc466da7.scn"]
+source_file="res://art/wildlife.glb"
+dest_files=["res://.godot/imported/wildlife.glb-c42574466299ebb2fa122ae965e7cda1.scn"]
 
 [params]
 

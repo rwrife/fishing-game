@@ -279,6 +279,7 @@ func _process(delta: float) -> void:
 	tint = Color.WHITE.lerp(Color("9cadc5"), weather.y).lerp(Color("ffd298"), weather.z).lerp(Color("dbe6ee"), weather.x * 0.55)
 	$Sun.light_color = tint
 	var winding := game.held and game.state in [S.FIGHT, S.DRIFT]
+	sounds.ambience(dt, weather, game.yaw)
 	sounds.mix_loops(winding, weather.y, game.tension if game.state == S.FIGHT else 0.0)
 	update_camera(dt)
 	water_point = Geo.polar(deg_to_rad(game.line_yaw()), game.distance)

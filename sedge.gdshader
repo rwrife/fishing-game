@@ -9,8 +9,8 @@ void vertex() {
 
 void fragment() {
 	if (!FRONT_FACING) { NORMAL = -NORMAL; }
-	ALBEDO = COLOR.rgb * (1.0 + 0.15 * smoothstep(0.4, 0.5, 0.5 - abs(UV.x - 0.5)));
-	BACKLIGHT = ALBEDO * vec3(0.68, 0.67, 0.25);
-	ROUGHNESS = 0.83;
-	SPECULAR = 0.15;
+	ALBEDO = COLOR.rgb * mix(0.68, 0.92, UV.y);
+	BACKLIGHT = ALBEDO * vec3(0.42, 0.45, 0.19);
+	ROUGHNESS = 0.92;
+	SPECULAR = 0.06;
 }

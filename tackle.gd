@@ -221,7 +221,8 @@ func animate_bait(end: Vector3, water: Vector3, phase: float, burst: float) -> V
 			place(lures[i], contact, Vector3.ZERO, -1.33 - swing, 1, 0.49 * sin(clock * 2.8))
 			if state == S.LAND and not pinch.visible:
 				var lip := lures[i].transform * lures[i].hook
-				place(fish, lip, Vector3.RIGHT, -PI / 2 + 0.31 * sin(clock * 14), game.length_cm * 0.01, 0.59 * sin(clock * 7.2))
+				var kick := sin(clock * 14 + 0.85 * sin(t * 8.6)) * (0.22 + 0.16 * sin(t * 12.1))
+				place(fish, lip, Vector3.RIGHT, -PI / 2 + kick, game.length_cm * 0.01, 0.59 * sin(clock * 7.2 - kick))
 	return contact
 
 
@@ -344,7 +345,8 @@ func present(t: float) -> void:
 	var up := 1.0 - smoothstep(0.0, 0.56, t)
 	var center := Vector2(715, 321) if pose == 0 else Vector2(722, 339)
 	center += Vector2(7 * sin(clock * 2.4), up * 771 + sin(clock * 3.0) * 8)
-	var angle := sin(clock * 1.9) * 0.045 - 0.14 * up - (0.23 if pose == 0 else 0.04)
+	var settle := sin(17 * t) * exp(-3.4 * t)
+	var angle := sin(clock * 1.9) * 0.045 + 0.16 * settle - 0.14 * up - (0.23 if pose == 0 else 0.04)
 	var size := game.length_cm * 0.01
 	var depth := (0.29 + 0.79 * size) / minf(1.0, framing * 1.59)
 	place(fish, Geo.ray(center, depth), Vector3(0.5, 0, 0), angle, size, 0.16 * sin(clock * 1.64))

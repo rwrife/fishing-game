@@ -5,11 +5,14 @@ const Bank := preload("res://bank.gd")
 const Peninsula := preload("res://peninsula.gd")
 const Fishing := preload("res://fishing.gd")
 const Minnows := preload("res://minnows.gd")
+const Wildlife := preload("res://wildlife.gd")
 const RAIN_COUNT := 520
 const MIRROR_MARGIN := 1.13
 
 var bank := Bank.new()
+var peninsula := Peninsula.new()
 var minnows := Minnows.new()
+var wildlife := Wildlife.new()
 var moss := ShaderMaterial.new()
 var lake := ShaderMaterial.new()
 var sky := ShaderMaterial.new()
@@ -38,8 +41,9 @@ func _ready() -> void:
 	environment.tonemap_exposure = 0.92
 	environment.tonemap_white = 2.7
 	add_child(bank)
-	add_child(Peninsula.new())
+	add_child(peninsula)
 	add_child(minnows)
+	add_child(wildlife)
 	var timber := preload("res://art/snags.glb").instantiate()
 	add_child(timber)
 	timber.rotation.y = -deg_to_rad(Fishing.SNAG_YAW)
@@ -104,6 +108,7 @@ func animate(river, point: Vector3, hit: Vector3) -> void:
 	minnows.animate(clock, hit, time)
 	moss.set_shader_parameter("clock", clock)
 	var weather: Vector3 = river.weather
+	wildlife.animate(river, lake)
 	var camera: Camera3D = river.camera
 	var window := get_viewport().get_visible_rect().size
 	var size := (window * minf(360.0 / window.y, 704.0 / window.x)).round()
@@ -128,8 +133,9 @@ func animate(river, point: Vector3, hit: Vector3) -> void:
 	bank.canopy.set_shader_parameter("haze", environment.fog_light_color)
 	bank.ground.set_shader_parameter("haze", environment.fog_light_color)
 	bank.foliage.set_shader_parameter("wind", weather.y + weather.x * 0.19)
-	bank.ground.set_shader_parameter("clock", clock)
-	bank.ground.set_shader_parameter("sunlight", 1.0 - weather.x * 0.8 - weather.y - weather.z * 0.86)
+	for ground in [bank.ground, peninsula.ground]:
+		ground.set_shader_parameter("clock", clock)
+		ground.set_shader_parameter("sunlight", 1.0 - weather.x * 0.8 - weather.y - weather.z * 0.86)
 	var active: bool = river.game.state in [river.S.BITE, river.S.DRIFT, river.S.FIGHT]
 	var fighting: bool = river.game.state == river.S.FIGHT
 	lake.set_shader_parameter("clock", clock)
