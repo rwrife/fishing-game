@@ -296,7 +296,7 @@ func prompt(message: String, color := Color.WHITE) -> void:
 
 func draw_result() -> void:
 	var slide := 152 * (1 - smoothstep(0, 0.42, game.age))
-	draw_set_transform(Vector2(0, slide))
+	draw_set_transform(Vector2(0, height - 810 + slide))
 	fade(Rect2(-margin, 493, 1440 + 2 * margin, 317), Color("07140e00"), Color("031714f3"), true)
 	tab(Rect2(66, 564, 251, 43), LIME)
 	text("PERSONAL BEST" if game.record else "CATCH  %02d" % game.landed, 96, 596, 27, DARK, DISPLAY)
