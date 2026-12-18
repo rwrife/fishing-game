@@ -2,6 +2,16 @@
 
 Fish from a gravel point where Cedar Creek meets the lake. Turn left for river timber, cast straight ahead into the current seam, or turn right for open lake water. The title screen runs a live fishing demo; **Start Fishing** hands you the rod.
 
+## From reference to game
+
+The original comparison follows a cast from start to catch: reference footage on the left, the earlier boat-based Godot build on the right. [Play the current shore version](https://rwrife.github.io/fishing-game/) to see what's changed since.
+
+![Reference footage on the left and the original River Strike gameplay on the right, from cast to catch](media/comparison.webp)
+
+[Reference video](media/reference.mp4) · [Full Godot gameplay](media/gameplay.mp4) · [Side-by-side video](media/comparison.mp4)
+
+## Fishing the point
+
 Cast a little upstream in the river: the current carries your lure past cover, then slows as it reaches the lake. The power meter shows the predicted landing distance and the local limit: 8 m near the timber, up to 12 m straight upriver, 14 m at the seam and 24 m on the lake. An orange meter indicates shallow water.
 
 On the lake, aim beside the mossy stumps about 15 m out. Timber-loving fish feed here too. Only minnows swim in the very shallow water around your feet. If **Too shallow** appears, reel in and cast farther out.
