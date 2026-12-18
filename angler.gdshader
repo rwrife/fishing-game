@@ -4,13 +4,49 @@ render_mode diffuse_burley;
 uniform sampler2D skin_color : source_color, repeat_disable, filter_linear_mipmap_anisotropic;
 uniform sampler2D skin_normal : hint_normal, repeat_disable, filter_linear_mipmap_anisotropic;
 uniform sampler2D skin_surface : repeat_disable, filter_linear_mipmap;
+uniform sampler2D twill : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+
+void vertex() {
+	// Bias just the caster, not the hand-to-tackle contact in the camera pass.
+	if (IN_SHADOW_PASS) {
+		VERTEX -= NORMAL * 0.004;
+	}
+}
+
+float freckles(vec2 patch) {
+	vec3 p = fract(floor(patch).xyx * vec3(0.1031, 0.1079, 0.1137));
+	p += dot(p, p.yzx + 33.33);
+	vec3 cell = fract((p.xxy + p.yzz) * p.zyx);
+	float radius = 0.05 + cell.x * 0.11;
+	float r = distance(fract(patch), cell.xy * 0.66 + 0.17);
+	return smoothstep(0.82, 1.0, cell.z) * (1.0 - smoothstep(radius * 0.4, radius, r));
+}
 
 void fragment() {
-	vec2 surface = texture(skin_surface, UV).rg;
-	ALBEDO = texture(skin_color, UV).rgb * COLOR.r * vec3(0.92, 0.90, 0.93);
-	NORMAL_MAP = texture(skin_normal, UV).rgb;
-	NORMAL_MAP_DEPTH = 0.85;
-	BACKLIGHT = vec3(0.13, 0.039, 0.024) * COLOR.r;
-	ROUGHNESS = clamp(surface.r - 0.11, 0.48, 0.82);
-	SPECULAR = 0.19 + 0.13 * surface.g;
+	// The rolled cuff shares the armature and draw call with the arm.
+	if (COLOR.b < 0.5) {
+		float weave = texture(twill, UV * vec2(0.62, 1.55)).r;
+		float seam = min(abs(UV.y - 0.194), abs(UV.y - 0.215));
+		float stitch = (1.0 - smoothstep(0.00015, 0.00045, seam)) * smoothstep(0.27, 0.42, fract(UV.x * 97.0));
+		ALBEDO = vec3(0.22, 0.259, 0.218) * COLOR.r * (0.46 + weave + 0.18 * stitch);
+		NORMAL_MAP = vec3(0.5, 0.5, 1.0);
+		ROUGHNESS = 0.9;
+		SPECULAR = 0.22;
+	} else {
+		vec2 surface = texture(skin_surface, UV).rg;
+		vec3 skin = texture(skin_color, UV).rgb;
+		float pigment = freckles(UV * 113.0) * COLOR.b;
+		float pores = texture(twill, UV * 6.0).r;
+		skin *= vec3(1.0) - vec3(0.22, 0.29, 0.35) * pigment;
+		skin *= 0.935 + 0.11 * pores;
+		float occlusion = mix(0.27, 1.0, COLOR.r);
+		// Blood flow at flexed knuckles and compression around the grip.
+		vec3 flush = mix(vec3(1.0), vec3(1.05, 0.86, 0.78), COLOR.g);
+		ALBEDO = skin * occlusion * flush * vec3(0.79, 0.84, 0.9);
+		NORMAL_MAP = texture(skin_normal, UV).rgb;
+		NORMAL_MAP_DEPTH = 0.66;
+		BACKLIGHT = vec3(0.11, 0.048, 0.029) * occlusion;
+		ROUGHNESS = clamp(surface.r - 0.14, 0.44, 0.78);
+		SPECULAR = 0.21 + 0.16 * surface.g;
+	}
 }
