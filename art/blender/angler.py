@@ -160,6 +160,8 @@ def sculpt(name, skin, axis, wrist):
     layer = bm.verts.layers.deform.active
     pigment = bm.loops.layers.float_color.active
     turn = old_axis.rotation_difference(axis)
+    radial_side = (skin.parent.data.bones['Index1'].head_local - skin.parent.data.bones['Pinky1'].head_local)
+    radial_side = (radial_side - old_axis * radial_side.dot(old_axis)).normalized()
     groups = {group.name: group.index for group in skin.vertex_groups}
     for v in bm.verts:
         weights = v[layer]
@@ -197,15 +199,19 @@ def sculpt(name, skin, axis, wrist):
             contact = (1 - smooth(.035, .072, abs(v.co.x))) * smooth(-.032, .002, v.co.z) * (1 - thumb * .68)
         # Repose each arm around the carpus. Widen the wrist, build up the
         # brachioradialis on the radial side and ease into the elbow taper.
-        if along > -.062:
-            t = smooth(-.062, .057, along)
-            bulk = .175 + .054 * math.exp(-((along - .062) / .077) ** 2)
+        if along > -.038 and thumb + finger < .01:
+            t = smooth(-.038, .039, along)
+            bulk = .155 + .092 * math.exp(-((along - .088) / .072) ** 2)
             ridge = radial.normalized().dot(old_axis.cross(Z).normalized())
             bulk += .065 * ridge * math.exp(-((along - .12) / .073) ** 2)
-            v.co = wrist + Quaternion().slerp(turn, t) @ (v.co - wrist + radial * t * bulk)
-        if along > -.045 and thumb + finger < .01:
-            palm = 1 - smooth(-.045, .008, along)
-            flex = smooth(.008, .071, along)
+            # The wrist stays elliptical between the two bony prominences.
+            side = radial.normalized().dot(radial_side)
+            styloid = math.exp(-((along - .009 + .005 * side) / .014) ** 2) * side**6
+            profile = radial * (t * bulk) + radial.normalized() * .003 * styloid
+            v.co = wrist + Quaternion().slerp(turn, t) @ (v.co - wrist + profile)
+        if along > -.032 and thumb + finger < .01:
+            palm = 1 - smooth(-.025, 0, along)
+            flex = smooth(0, .026, along)
             twist = smooth(.055, .205, along)
             weights.clear()
             for group, weight in (('Palm', palm), ('Carpus', 1 - palm - flex),
@@ -302,10 +308,8 @@ def build(name, original):
     articulate(name, skin)
     bones = rig.data.bones
     wrist = bones['Palm'].head_local.copy()
-    axis = Vector({
-        'grasp': (.31, -.92, -.23), 'wind': (-.60, -.67, -.44),
-        'pinch': (.43, -.75, -.51), 'support': (-.39, -.66, -.64),
-    }[name]).normalized()
+    # Start the IK chain neutral, in line with the third metacarpal.
+    axis = (wrist - bones['Middle1'].head_local).normalized()
     skin.vertex_groups.new(name='Carpus')
     sculpt(name, skin, axis, wrist)
     bpy.context.view_layer.objects.active = rig
