@@ -51,18 +51,27 @@ void fragment() {
 	float range_m = length(p);
 	float gap = max(distance_below(SCREEN_UV, INV_PROJECTION_MATRIX, VERTEX.z), 0.0);
 	vec2 noise = texture(surface, p * 0.037).rg - 0.5;
-	vec4 stones = texture(wakes, p * 0.015625 + vec2(0.5, 0.625));
-	// Along/across the channel. The plume broadens and slows as it enters the lake.
-	float bend = smoothstep(-21.0, 2.0, p.x);
-	float seam = p.y + 0.18 * max(-23.0, p.x) + bend * 5.1 + noise.x * 1.8 + sin(p.x * 0.56) * 0.58;
+	vec2 map_uv = clamp((p + vec2(32.0, 40.0)) / vec2(64.0, 128.0), vec2(0.002), vec2(0.998, 0.498));
+	vec4 stones = texture(wakes, map_uv);
+	vec4 eddy = texture(wakes, map_uv + vec2(0.0, 0.5));
+	// Follow the bank's smooth bend: its derivative is the local channel direction.
+	float turn = clamp((-p.x - 21.0) / 47.0, 0.0, 1.0);
+	float point = (p.x + 21.0) * 0.13;
+	float bar = 2.7 * exp(-point * point);
+	float cross_stream = p.y - 34.0 * smoothstep(0.0, 1.0, turn) + bar;
+	float upstream = smoothstep(3.0, 27.0, -p.x);
+	float seam = cross_stream + 0.18 * max(-23.0, p.x) + smoothstep(-21.0, 2.0, p.x) * 5.1;
+	seam += noise.x * 1.8 + sin(p.x * 0.56) * 0.58;
 	float reach = 1.0 - smoothstep(-1.0, 25.0, p.x);
 	float river = reach * (1.0 - smoothstep(2.0, 10.0, seam)) * (1.0 - smoothstep(11.0, 22.0, -seam));
 	float shear = reach * (exp(-abs(seam) * 0.83) + 0.59 * exp(-abs(seam + 7.3) * 0.67));
-	vec2 velocity = vec2(1.32 + noise.x * 0.58, -0.24 + noise.y * 0.3) + (stones.rg - 0.5) * 2.4;
-	velocity *= river;
+	float speed = mix(0.82, 3.95, upstream) * (1.0 + noise.x * 0.37);
+	float slope_z = -4.34 * turn * (1.0 - turn) + 0.26 * point * bar - 0.18 * (1.0 - upstream);
+	vec2 velocity = speed * normalize(vec2(1.0, slope_z + noise.y * 0.15));
+	velocity = (velocity + (stones.rg - 0.5) * speed * 2.6) * river;
 	// Two overlapping intervals reset the spatially varying flow without snapping or stretching.
 	float phase = fract(clock * 0.47 + noise.x * 0.11);
-	vec2 drift = vec2(-0.32, 0.058) * clock;
+	vec2 drift = vec2(-0.18, 0.033) * clock;
 	vec2 q0 = p + drift - velocity * (phase - 0.5) * 2.128;
 	vec2 q1 = p + drift - velocity * (fract(phase + 0.5) - 0.5) * 2.128 + vec2(3.4, -1.7);
 	float blend = abs(phase * 2.0 - 1.0);
@@ -72,9 +81,9 @@ void fragment() {
 	rolls.rg = (rolls.rg - 0.5) * amplitude + 0.5;
 	vec2 wind = texture(waves, p.yx * vec2(0.069, 0.083) + clock * vec2(0.003, -0.028)).gr - 0.5;
 	vec2 chop = texture(waves, p * vec2(0.38, 0.27) + clock * vec2(-0.17, 0.039)).rg - 0.5;
-	float whitewater = stones.b * 0.86 + stones.a * 1.76;
+	float whitewater = stones.b * 0.86 + stones.a * 1.48;
 	vec2 slope = wind * (0.12 + weather.y * 0.14 + noise.y * 0.15);
-	slope += (rolls.rg - 0.5) * (river * 0.206 + shear * 0.13 + whitewater * 0.5);
+	slope += (rolls.rg - 0.5) * (river * (0.17 + upstream * 0.21) + shear * 0.13 + whitewater * 0.5);
 	slope += chop * (0.045 + river * 0.064 + weather.y * 0.06 + whitewater * 0.21);
 	float rain = weather.y * (1.0 - smoothstep(6.0, 17.0, range_m));
 	float splash = 0.0;
@@ -87,14 +96,28 @@ void fragment() {
 	float foam = 0.0;
 	if (river > 0.002) {
 		vec2 warp = (rolls.rg - 0.5) * 0.083 + noise * 0.18;
-		vec2 uv = vec2(0.14, 0.69);
-		vec2 streak = mix(texture(surface, q0 * uv + warp, -1.0).rg, texture(surface, q1 * uv + warp, -1.0).rg, blend);
+		vec2 uv = vec2(0.104, 0.53);
+		vec2 streak = mix(texture(surface, q0 * uv + warp, -1.4).rg, texture(surface, q1 * uv + warp, -1.4).rg, blend);
 		streak = (streak - 0.5) * amplitude + 0.5;
-		float bubbles = texture(surface, p * vec2(1.4, 3.2) + warp * 3.0 + drift * 4.0, -1.4).r;
+		float bubbles = texture(surface, p * vec2(1.4, 3.2) + noise * 0.45 + drift * 4.0, -1.4).r;
 		float froth = streak.x * 0.72 + streak.y * 0.28 + rolls.b * 0.14 + (bubbles - 0.5) * 0.44;
-		float density = river * 0.071 + shear * 0.122 + min(whitewater, 1.0) * 0.237;
+		float density = river * (0.083 + upstream * 0.094) + shear * 0.122 + min(whitewater, 1.0) * 0.237;
 		foam = smoothstep(0.791, 1.028, froth + density) * min(0.74, density * 4.0) * (0.38 + bubbles);
 		foam += whitewater * (0.065 + 0.31 * rolls.b) * bubbles;
+		if (eddy.a > 0.01) {
+			// Backtrace in each vortex's own frame; differential rotation winds the foam inward.
+			vec2 local = eddy.rg * 2.0 - 1.0 + (rolls.rg - 0.5) * 0.076 + noise * 0.15;
+			float radius = length(local);
+			float spin = sign(eddy.b - 0.5);
+			float angle = spin * (clock * 1.8 + radius * 5.6);
+			vec2 cs = vec2(cos(angle), sin(angle));
+			vec2 curl = mat2(cs, vec2(-cs.y, cs.x)) * local;
+			vec2 foam_uv = curl * vec2(0.085, 0.29) + wind * 0.032 + vec2(spin, clock * 0.027);
+			vec2 whorl = texture(surface, foam_uv, -0.65).rg;
+			float strand = smoothstep(0.49, 0.75, whorl.r + 0.27 * (whorl.g - 0.5) + (bubbles - 0.5) * 0.3);
+			foam = mix(foam, strand * (0.36 + bubbles * 0.66), eddy.a);
+			slope = mix(slope, wind * 0.23 + vec2(local.y, -local.x) * spin * (whorl.g - 0.38) * 0.7, eddy.a * 0.77);
+		}
 	}
 
 	if (impact < 3.6 || disturbance > 0.0) {

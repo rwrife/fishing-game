@@ -6,15 +6,17 @@ const RINGS := 54
 const REFLECTED := 2
 const SHORE: Array[Vector2] = [
 	Vector2(-180, 8), Vector2(-145, 8.4), Vector2(-128, 10.7), Vector2(-115, 15),
-	Vector2(-105, 24), Vector2(-100, 38), Vector2(-95, 72), Vector2(-93, 113),
-	Vector2(-92, 153), Vector2(-91, 262), Vector2(-90, 286), Vector2(-89, 261),
-	Vector2(-88, 161), Vector2(-87, 122), Vector2(-85, 77), Vector2(-79, 32),
+	Vector2(-110, 26), Vector2(-108, 50), Vector2(-104, 49), Vector2(-100, 43),
+	Vector2(-95, 38), Vector2(-90, 34), Vector2(-86, 29), Vector2(-79, 25),
 	Vector2(-72, 20), Vector2(-63, 14.8), Vector2(-53, 12.6),
 	Vector2(-41, 13.9), Vector2(-32, 16.8), Vector2(-21, 19.9), Vector2(-11, 34),
 	Vector2(-2, 39), Vector2(12, 24.3), Vector2(24, 19.5), Vector2(36, 24.2),
 	Vector2(43, 33), Vector2(51, 77), Vector2(68, 126), Vector2(88, 116),
 	Vector2(103, 83), Vector2(114, 92), Vector2(136, 67), Vector2(163, 16), Vector2(180, 8)
 ]
+
+const FLOW_ORIGIN := Vector2(128, 160)
+const FLOW_SIZE := 256
 
 var rng := RandomNumberGenerator.new()
 var coast := Curve.new()
@@ -24,13 +26,13 @@ var ground := ShaderMaterial.new()
 var batches := {}
 var meshes := {}
 var materials := {}
-var wakes := Image.create_empty(256, 256, false, Image.FORMAT_RGBA8)
+var wakes := Image.create_empty(FLOW_SIZE, FLOW_SIZE * 2, false, Image.FORMAT_RGBA8)
 
 
 func _ready() -> void:
 	coast.min_domain = -180
 	coast.max_domain = 180
-	coast.max_value = 300
+	coast.max_value = 140
 	for knot in SHORE:
 		coast.add_point(knot)
 	for i in range(1, SHORE.size() - 1):
@@ -123,20 +125,24 @@ func ground_point(a: float, offset: float) -> Vector3:
 		p.y += smoothstep(4, 39, offset) * (2.5 + 2.2 * sin(a * 0.11) + 1.2 * sin(a * 0.51))
 		p.y *= 1.0 - 0.57 * smoothstep(26, 58, edge)
 	# At grazing angles the radial offset is almost parallel to the upstream banks.
-	var upstream := smoothstep(19, 46, -p.x)
+	var upstream := smoothstep(12, 19, -p.x)
 	if upstream > 0:
 		var margin := absf(p.z - meander(p.x)) - river_width(p.x)
-		var section := minf(2.6, margin * 0.37) + bumps * 0.56
+		var bar := smoothstep(12, 22, -p.x) * (1.0 - smoothstep(22, 34, -p.x)) * smoothstep(1, 5, p.z)
+		var section := minf(2.6, margin * (0.37 - 0.23 * bar)) + bumps * 0.56
 		p.y = lerpf(p.y, section, upstream)
 	return p
 
 
 func meander(x: float) -> float:
-	return 1.28 * sin(0.134 * x) + 0.54 * cos(0.31 * x) + 0.21 * sin(0.74 * x)
+	# Swing behind the near point, then turn back beyond the visible reach.
+	var bend := 34.0 * smoothstep(21, 68, -x) - 16.0 * smoothstep(68, 100, -x)
+	bend -= 2.7 * exp(-pow((x + 21.0) * 0.13, 2))
+	return bend + 0.87 * sin(0.19 * x) + 0.36 * cos(0.35 * x)
 
 
 func river_width(x: float) -> float:
-	return 6.54 - smoothstep(55, 230, -x) * 3.75 + 0.73 * sin(x * 0.22)
+	return 6.25 + 0.78 * sin(x * 0.23) + 1.28 * smoothstep(27, 44, -x) - 1.1 * exp(-pow((x + 27) * 0.26, 2))
 
 
 func terrain() -> ArrayMesh:
@@ -169,7 +175,7 @@ func terrain() -> ArrayMesh:
 func grove(st: SurfaceTool, a: float, pos: Vector3, height: float, fir: bool) -> void:
 	var cell := Vector2(rng.randi_range(0, 1) * 2 + (0 if fir else 1), rng.randi_range(0, 1))
 	var right := Geo.polar(deg_to_rad(a + 90), height * rng.randf_range(0.67, 1.31))
-	if pos.x < -20 and absf(pos.z - meander(pos.x)) < right.length() * 0.43 + 3.4: return
+	if pos.x < -20 and absf(pos.z - meander(pos.x)) < right.length() * 0.41 + river_width(pos.x) - 1.1: return
 	var hue := Color("98b2a0") if fir else Color("d9d797").lerp(Color("94b987"), rng.randf())
 	var light := rng.randf_range(0.59, 1.0)
 	for corner in [Vector2.ZERO, Vector2.RIGHT, Vector2.DOWN, Vector2.RIGHT, Vector2.ONE, Vector2.DOWN]:
@@ -213,24 +219,26 @@ func woodland() -> void:
 		if shore(a) > 36 and i % 3 == 0: d = rng.randf_range(0.7, 5)
 		var size := rng.randf_range(5.4, 15.6) * (0.91 + 0.26 * sin(a * 0.23))
 		size *= 0.37 + 0.63 * smoothstep(4, 20, absf(a + 6))
-		size *= 0.57 + 0.43 * smoothstep(3, 17, absf(a + 91))
 		size *= 0.69 + 0.31 * smoothstep(5, 26, absf(a - 63))
-		grove(trees, a, ground_point(a, d) - Vector3.UP, size, rng.randf() < 0.43 + 0.32 * cos(a * 0.167))
+		if absf(a + 90) > 21:
+			grove(trees, a, ground_point(a, d) - Vector3.UP, size, rng.randf() < 0.43 + 0.32 * cos(a * 0.167))
 	for i in 54:
 		var a := rng.randf_range(-16, 10)
 		var p := ground_point(a, rng.randf_range(8, 30))
 		grove(trees, a, p - Vector3.UP * 0.5, rng.randf_range(3, 8.5), i % 4 == 0)
 	for side in [-1, 1]:
-		for i in 152:
-			var x := -23 - pow(rng.randf(), 1.7) * 207
-			var height := rng.randf_range(4.5, 13.5)
-			var z: float = meander(x) + side * (river_width(x) + height * 0.4 + rng.randf_range(0, 6))
+		for i in 84:
+			var x := rng.randf_range(-92, -22)
+			var height := rng.randf_range(3.2, 11.5)
+			height *= 0.43 + 0.57 * smoothstep(0, 15, absf(x + 40))
+			var z: float = meander(x) + side * (river_width(x) + height * 0.45 + rng.randf_range(0, 7))
 			var pos := Vector3(x, 0.14, z)
 			grove(trees, rad_to_deg(atan2(x, -z)), pos, height, i % 3 == 0)
-		for i in 46:
-			var x := rng.randf_range(-93, -22)
+		for i in 56:
+			var x := rng.randf_range(-64, -22)
 			var z: float = meander(x) + side * (river_width(x) + rng.randf_range(0.55, 2.5))
-			grove(trees, rad_to_deg(atan2(x, -z)), Vector3(x, -0.31, z), rng.randf_range(1.4, 4.8), false)
+			var y := (absf(z - meander(x)) - river_width(x)) * 0.37 - 0.37
+			grove(trees, rad_to_deg(atan2(x, -z)), Vector3(x, y, z), rng.randf_range(1.4, 4.8), false)
 	canopy = foliage.duplicate() as ShaderMaterial
 	canopy.set_shader_parameter("shoots", preload("res://art/grove.png"))
 	canopy.set_shader_parameter("backdrop", true)
@@ -254,10 +262,11 @@ func plant(key: String, p: Vector3, size: Vector3, turn: float, tilt := 0.0) -> 
 
 
 func grow_bank() -> void:
-	for a in [-131, -118, -111, -107, -75, -69, -60, -55, -41, -34, -31, -25, -21, 14, 19, 22, 27, 31, 35, 43]:
+	for a in [-131, -118, -112, -110, -75, -69, -60, -55, -41, -34, -31, -25, -21, 14, 19, 22, 27, 31, 35, 43]:
 		var d := rng.randf_range(0.56, 4.2)
 		var kind := "sallow" if d < 1.65 else ("cedar" if rng.randf() < 0.45 else "sycamore")
 		var size := rng.randf_range(0.61, 1.28)
+		if a in [-112, -110]: size *= 0.41
 		if a in [-41, -34, -31]: size *= 0.74
 		if a in [-25, -21, 14]: size *= 0.78
 		plant(kind, ground_point(a, d), Vector3(size, size * rng.randf_range(0.84, 1.24), size),
@@ -274,7 +283,7 @@ func grow_bank() -> void:
 		for j in rng.randi_range(2, 5):
 			var p := ground_point(a + rng.randf_range(-4, 4), d + rng.randf_range(-0.4, 0.8))
 			var kind := ["fern_02", "shrub_03", "shrub_02"][rng.randi_range(0, 2)] as String
-			if p.x < -36: continue
+			if p.x < -20 and p.y < 0: continue
 			plant(kind + "_" + str(i % 4), p - Vector3.UP * 0.075, Vector3.ONE * rng.randf_range(0.71, 1.8), rng.randf() * TAU)
 	for a in [-133, -116, -76, -68, -59, -36, -10, -4, 8, 21, 27, 39, 43]:
 		for i in rng.randi_range(4, 11):
@@ -292,13 +301,26 @@ func grow_bank() -> void:
 		for i in 4:
 			var p := ground_point(a + i, 0.52 + sin(i * 3.4) * 0.35)
 			plant("fern_02_" + str(i), p - Vector3.UP * 0.09, Vector3.ONE * (1.5 + 0.49 * sin(a + i)), a + i)
+	for x in [-22.5, -26.2, -29.0, -33.5, -39.5, -45.2, -49.5]:
+		var z := meander(x) - river_width(x) - 0.87
+		var size := 0.58 + 0.18 * sin(x * 0.72)
+		var kind := "cedar" if x == -39.5 else ("sallow" if x < -27 else "sycamore")
+		if x < -40: size *= 0.58
+		plant(kind, Vector3(x, 0.16, z), Vector3.ONE * size, x * 0.4, 0.14)
+		plant("rushes_0", Vector3(x, -0.04, z + 0.9), Vector3.ONE * 1.5, x)
+		plant("shrub_02_2", Vector3(x + 0.82, 0.28, z - 1.8), Vector3.ONE * 2.4, x)
+	for x in [-20.8, -23.5, -27.6]:
+		var z := meander(x) + river_width(x)
+		plant("sycamore", Vector3(x, 0.09, z + 1.75), Vector3.ONE * 0.56, x, 0.06)
+		plant("rushes_0", Vector3(x, -0.03, z), Vector3.ONE * 1.13, x)
+	plant("dead_tree_trunk_0", Vector3(-24.6, 0.04, 5.62), Vector3(1.79, 1.31, 1.15), -0.71, 0.12)
 
 
 func shoals() -> void:
 	for i in 68:
 		var a := rng.randf_range(-140, 46)
 		var p := ground_point(a, rng.randf_range(-1.4, 1.3))
-		if p.x < -36: continue
+		if p.x < -20: continue
 		var size := rng.randf_range(0.13, 0.58)
 		plant("rock_moss_set_01_" + str(i % 6), p, Vector3(size, size * 0.73, size), rng.randf() * TAU, rng.randf_range(-0.38, 0.38))
 	for i in 92:
@@ -331,15 +353,25 @@ func shoals() -> void:
 		var y := minf(-0.08, (absf(z - meander(x)) - river_width(x)) * 0.29)
 		plant("rock_moss_set_01_" + str(i % 6), Vector3(x, y, z),
 				Vector3.ONE * rng.randf_range(0.3, 0.86), rng.randf() * TAU)
+	for p in [Vector3(-26, -0.23, -1.2), Vector3(-21, -0.21, 4.1), Vector3(-16.7, -0.31, -3.4),
+			Vector3(-12.6, -0.12, 2.6)]:
+		var size := rng.randf_range(0.69, 1.07)
+		plant("rock_moss_set_01_" + str(rng.randi_range(1, 4)), p, Vector3(size, size * 0.69, size), rng.randf() * TAU)
+		obstacle(p, size)
+	var boulder := Vector3(-10.9, -0.17, -3.12)
+	plant("rock_moss_set_01_3", boulder, Vector3(1.36, 0.73, 1.0), 0.48, -0.22)
+	obstacle(boulder, 1.18)
 
 
 func obstacle(stone: Vector3, radius: float) -> void:
 	# 4 texels per metre. RG deflects the current, B aerates the bow, A trails behind it.
-	var center := Vector2(stone.x, stone.z) * 4 + Vector2(128, 160)
+	var center := Vector2(stone.x, stone.z) * 4 + FLOW_ORIGIN
 	var extent := radius * 4
-	for y in range(maxi(0, floori(center.y - extent * 4)), mini(256, ceili(center.y + extent * 3))):
-		for x in range(maxi(0, floori(center.x - extent * 3)), mini(256, ceili(center.x + extent * 8))):
-			var q := ((Vector2(x, y) - center) / extent).rotated(0.18)
+	var turn := lerpf(0.18, 0.5, smoothstep(18, 29, -stone.x))
+	var asymmetry := 0.46 * sin(stone.z * 3.4 + stone.x)
+	for y in range(maxi(0, floori(center.y - extent * 5)), mini(FLOW_SIZE, ceili(center.y + extent * 3))):
+		for x in range(maxi(0, floori(center.x - extent * 3)), mini(FLOW_SIZE, ceili(center.x + extent * 8))):
+			var q := ((Vector2(x, y) - center) / extent).rotated(turn)
 			var spread := maxf(q.x, 0.0)
 			var bend := exp(-q.length_squared() * 0.29)
 			var wake := smoothstep(0.1, 1.5, q.x) * exp(-0.38 * spread - q.y * q.y / (0.68 + 0.24 * spread))
@@ -347,3 +379,13 @@ func obstacle(stone: Vector3, radius: float) -> void:
 			var bow := exp(-absf(q.length() - 1.03) * 2.4)
 			wakes.set_pixel(x, y, Color(old.r - 0.33 * bend - 0.57 * wake, old.g + bend * q.y * 0.36,
 					maxf(old.b, bow), maxf(old.a, wake)))
+			if radius < 0.48: continue
+			# Store the nearest eddy's local coordinates below the wake map. Paired
+			# vortices draw foam upstream in the lee and release it on their outer edges.
+			var side := 1.0 if q.y > 0.0 else -1.0
+			var uv := (q - Vector2(2.56 + side * asymmetry, side * 0.91)) / Vector2(1.58, 0.88)
+			var strength := 1.0 - smoothstep(0.52, 1.0, uv.length())
+			strength *= 0.73 + side * asymmetry * 0.57
+			if strength > wakes.get_pixel(x, y + FLOW_SIZE).a:
+				wakes.set_pixel(x, y + FLOW_SIZE, Color(0.5 + uv.x * 0.5, 0.5 + uv.y * 0.5,
+						0.5 + side * 0.5, strength))
