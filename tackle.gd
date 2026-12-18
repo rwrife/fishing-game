@@ -9,7 +9,7 @@ const LURES := [preload("res://art/jig.svg"), preload("res://art/minnow.svg"), p
 const LEADER_STEPS := 16
 const SUPPORTED := 1.34
 const UNHOOKED := 1.56
-const ROD_AWAY := 2.12
+const ROD_AWAY := 1.96
 
 var game: Fishing
 var clock := 0.0
@@ -238,6 +238,15 @@ func animate_bait(end: Vector3, water: Vector3, phase: float, burst: float) -> V
 				var kick := sin(clock * 14 + 0.85 * sin(t * 8.6)) * (0.22 + 0.16 * sin(t * 12.1))
 				var take := smoothstep(0.98, SUPPORTED, t)
 				place(fish, lip, Vector3.RIGHT, lerpf(-PI / 2 + kick, -0.51, take), game.length_cm * 0.01, 0.59 * sin(clock * 7.2 - kick) * (1.0 - take))
+				if t > SUPPORTED:
+					# Weight transfers from the taut line to the palm, pivoting at the belly.
+					var load := smoothstep(SUPPORTED, ROD_AWAY, t)
+					var pivot := support_anchor()
+					var weight := smoothstep(0.08, 2.1, game.weight)
+					var sink := load * (0.016 + 0.024 * weight) + 0.009 * sin(load * TAU)
+					var dip := (0.12 + 0.12 * weight) * load + 0.044 * sin(load * TAU)
+					place(fish, fish.transform * pivot + Vector3(0.035 * load, -sink, 0), pivot,
+						-0.51 + dip, game.length_cm * 0.01, -0.16 * sin(PI * load))
 				lifted = fish.transform
 				# The supporting palm takes the load before the hook rotates clear.
 				var release := smoothstep(SUPPORTED, UNHOOKED, t)
@@ -374,14 +383,18 @@ func aim_arm(bones: Skeleton3D, side: float, roll: float) -> void:
 	bones.set_bone_pose_rotation(bones.find_bone("Fold"), Quaternion.IDENTITY.slerp(hinge, 0.5))
 
 
-func support_fish(t: float) -> void:
-	var reach_in := 1.0 - smoothstep(-0.37, -0.04, t)
+func support_anchor() -> Vector3:
 	var anchor := fish.belly_anchor()
 	if game.length_cm < 26:
 		anchor.x += 0.11
 	elif game.species > 2:
 		anchor.x -= 0.064
-	var belly := fish.transform * anchor + Vector3(-0.26, -0.41, 0.24) * reach_in
+	return anchor
+
+
+func support_fish(t: float) -> void:
+	var reach_in := 1.0 - smoothstep(-0.37, -0.04, t)
+	var belly := fish.transform * support_anchor() + Vector3(-0.26, -0.41, 0.24) * reach_in
 	var tilt := clampf(-fish.basis.x.normalized().y, -0.55, 0.15)
 	place(support, belly, Vector3.ZERO, tilt, 1, -0.14)
 	aim_arm(support.get_node("Skeleton3D"), -1, 0.31 - 0.34 * reach_in)
@@ -401,9 +414,10 @@ func present(t: float) -> void:
 	place(fish, Geo.ray(center, depth), Vector3(0.5, 0, 0), angle, size, 0.16 * sin(clock * 1.64))
 	# Turn the suspended fish into the hands without a cut or a change of scale.
 	if up > 0 and lifted != Transform3D.IDENTITY:
-		fish.transform = lifted.interpolate_with(fish.transform, smoothstep(0.0, 0.41, t))
-	var take := 1.0 - smoothstep(0.0, 0.29, t)
-	var approach := Vector3(0.35, -0.46, 0.27) * take
+		fish.transform = lifted.interpolate_with(fish.transform, smoothstep(0.0, 0.55, t))
+	var take := 1.0 - smoothstep(0.0, 0.53, t)
+	var approach := Vector3(0.23, -0.38, 0.082) * take
+	approach.x += 0.046 * sin(PI * take)
 	if pinch.visible:
 		var jaw := fish.lip_anchor() - Vector3.RIGHT * 0.028
 		place(pinch, fish.transform * jaw + approach, Vector3.ZERO, -angle * 0.28, 1, 0.04)

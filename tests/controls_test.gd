@@ -114,9 +114,22 @@ func check_landing() -> void:
 	hook = lure.global_transform * lure.hook
 	check(lure.is_visible_in_tree() and hook.distance_to(tackle.fish.to_global(Vector3.RIGHT)) > 0.07,
 		"The hook should separate before the rod leaves the frame")
-	for i in 60: river._process(1.0 / 60.0)
+	var tilt: float = tackle.fish.basis.x.normalized().y
+	var approach: Array[Vector3] = []
+	for i in 60:
+		river._process(1.0 / 60.0)
+		if not tackle.cradle.visible:
+			tilt = minf(tilt, tackle.fish.basis.x.normalized().y)
+		else:
+			approach.append(tackle.fish.to_local(tackle.cradle.global_position))
+	check(tilt < 0.37, "The fish should tip onto the supporting palm before the other hand arrives")
 	check(g.state == S.SHOW and not tackle.rig.visible and tackle.support.visible and tackle.cradle.visible and not tackle.pinch.visible,
 		"Support a trout with two palms rather than a lip grip")
+	var moving := 0
+	for position in approach:
+		var gap := position.distance_to(approach.back()) * g.length_cm * 0.01
+		if gap > 0.01 and gap < 0.32: moving += 1
+	check(moving >= 15, "The second hand must approach gradually rather than snap onto the fish")
 	river.start()
 
 
