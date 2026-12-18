@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="220" height="106">
+ <defs><linearGradient id="copper" x2=".1" y2="1"><stop stop-color="#56271c"/><stop offset=".27" stop-color="#ffa552"/><stop offset=".5" stop-color="#c95026"/><stop offset="1" stop-color="#361815"/></linearGradient></defs>
+ <path d="M96 41Q50 14 18 25Q10 44 41 50L29 34Q62 46 87 57M84 53Q54 51 14 78Q34 99 64 84L35 79Q62 72 86 66" fill="url(#copper)" stroke="#fe9951" stroke-width="2"/>
+ <path d="M177 54H82Q51 41 82 21H99L87 28" stroke="#d3d9da" stroke-width="4" fill="none"/>
+ <path d="M77 55L163 48" stroke="#3d2018" stroke-width="29" stroke-linecap="round"/>
+ <path d="M75 54L167 48" stroke="url(#copper)" stroke-width="25" stroke-dasharray="6 3"/>
+ <g fill="none" stroke="#ea7436" stroke-width="4"><path d="M168 44Q104 -7 43 26M164 45Q116 -10 49 17M169 53Q132 94 73 85M163 49Q130 78 68 76M153 46L57 37M166 50Q128 103 45 95"/></g>
+ <path d="M174 58L126 12M178 58L141 8" stroke="#876b43" stroke-width="5"/>
+ <ellipse cx="177" cy="46" rx="25" ry="19" fill="url(#copper)"/><circle cx="182" cy="39" r="7" fill="#151a17"/><circle cx="184" cy="37" r="2" fill="#fff"/>
+</svg>

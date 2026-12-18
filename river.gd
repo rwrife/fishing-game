@@ -1,0 +1,312 @@
+extends Node3D
+
+const Fishing := preload("res://fishing.gd")
+const S := Fishing.State
+const Sounds := preload("res://sounds.gd")
+const Tackle := preload("res://tackle.gd")
+const Geo := preload("res://geometry.gd")
+const Creek := preload("res://creek.gd")
+const SKIES := [Vector3.ZERO, Vector3.RIGHT, Vector3.UP, Vector3.BACK]
+
+var game := Fishing.new()
+var sounds := Sounds.new()
+var tackle := Tackle.new()
+var creek := Creek.new()
+var title := true
+var paused := false
+var guide := false
+var hidden_hud := false
+var clock := 0.0
+var weather := Vector3.ZERO
+var tint := Color.WHITE
+var pitch := 0.0
+var roll := 0.0
+var zoom := 1.0
+var lean := Vector3.ZERO
+var splash_time := 10.0
+var splash_point := Vector2.ZERO
+var splash_power := 1.0
+var water_point := Vector3.ZERO
+var steering := 0.0
+var pointer := Vector2.ZERO
+var mouse_aim := false
+var touch_side := 0.0
+var held_action := false
+var last_look := 0.0
+var last_burst := 0.0
+var controls_age := 0.0
+var mobile := DisplayServer.is_touchscreen_available()
+var action_finger := -1
+var look_finger := -1
+var look_origin := 0.0
+
+@onready var camera: Camera3D = $Eyes
+@onready var hud := $Hud
+
+
+func _ready() -> void:
+	add_child(sounds)
+	add_child(creek)
+	camera.add_child(tackle)
+	camera.environment = creek.environment
+	game.event.connect(on_event)
+	game.yaw = -8.0
+	game.cast_yaw = game.yaw
+	game.distance = 10.0
+	game.cast_distance = game.distance
+	game.bite_after = 3.4
+	game.enter(S.DRIFT)
+
+
+func start() -> void:
+	title = false
+	paused = false
+	guide = false
+	controls_age = 0.0
+	held_action = false
+	look_finger = -1
+	action_finger = -1
+	var heading := game.yaw
+	game = Fishing.new()
+	game.event.connect(on_event)
+	game.yaw = heading
+	sounds.play("click")
+
+
+func toggle_pause() -> void:
+	if guide:
+		guide = false
+	elif not title:
+		paused = not paused
+		held_action = false
+		look_finger = -1
+		action_finger = -1
+		touch_side = 0
+		mouse_aim = false
+		if game.state == S.LOAD:
+			game.enter(S.READY)
+		game.held = false
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and not title and not paused:
+		guide = false
+		toggle_pause()
+
+
+func touch(e: InputEventScreenTouch) -> void:
+	mobile = true
+	mouse_aim = false
+	pointer = hud.to_local(e.position)
+	if not e.pressed:
+		if e.index == action_finger:
+			action_finger = -1
+			game.action(false)
+		if e.index == look_finger:
+			look_finger = -1
+			touch_side = 0
+		return
+	if hud.click(pointer):
+		return
+	if guide or paused:
+		toggle_pause()
+	elif title:
+		start()
+	elif pointer.distance_to(hud.action_center()) <= 107 * hud.ui_scale or game.state in [S.SHOW, S.LOST, S.BITE]:
+		if action_finger < 0:
+			action_finger = e.index
+			game.action(true)
+	elif look_finger < 0:
+		look_origin = e.position.x
+		look_finger = e.index
+		if game.state == S.FIGHT:
+			touch_side = -1 if pointer.x < 470 else 1
+
+
+func _input(e: InputEvent) -> void:
+	if e is InputEventScreenTouch:
+		touch(e)
+		return
+	if e is InputEventScreenDrag:
+		if e.index == look_finger:
+			if game.state == S.FIGHT:
+				touch_side = clampf((e.position.x - look_origin) / 90.0, -1, 1)
+			elif game.state in [S.READY, S.LOAD, S.DRIFT]:
+				game.yaw = clampf(game.yaw + e.relative.x * 0.16, -90, 90)
+		return
+	if e is InputEventMouseMotion:
+		pointer = hud.to_local(e.position)
+		if not title and not paused and not guide:
+			if game.state == S.FIGHT:
+				touch_side = clampf((pointer.x - 720.0) / 320.0, -1.0, 1.0)
+			elif e.button_mask & MOUSE_BUTTON_MASK_RIGHT or e.button_mask & MOUSE_BUTTON_MASK_LEFT:
+				mouse_aim = false
+				if game.state in [S.READY, S.LOAD, S.DRIFT]:
+					game.yaw = clampf(game.yaw + e.relative.x * 0.145, -90, 90)
+			else:
+				mouse_aim = true
+				last_look = clock
+		return
+	if e is InputEventKey and not e.echo and e.pressed:
+		match e.keycode:
+			KEY_ESCAPE, KEY_P: toggle_pause()
+			KEY_H: hidden_hud = not hidden_hud
+			KEY_M: AudioServer.set_bus_mute(0, not AudioServer.is_bus_mute(0))
+			KEY_F:
+				var full := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
+				DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if full else DisplayServer.WINDOW_MODE_FULLSCREEN)
+			KEY_ENTER:
+				if title and not guide: start()
+				elif guide or paused: toggle_pause()
+				elif game.state in [S.SHOW, S.LOST]: game.enter(S.READY)
+		if not (title or paused or guide):
+			match e.keycode:
+				KEY_W: game.change_weather()
+				KEY_Q: game.select_bait(game.bait - 1)
+				KEY_E: game.select_bait(game.bait + 1)
+				KEY_1, KEY_2, KEY_3: game.select_bait(e.keycode - KEY_1)
+				KEY_A, KEY_D, KEY_LEFT, KEY_RIGHT:
+					mouse_aim = false
+					touch_side = 0.0
+	var button: bool = e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT
+	var key: bool = e is InputEventKey and not e.echo and e.keycode == KEY_SPACE
+	if e is InputEventMouseButton and e.pressed:
+		pointer = hud.to_local(e.position)
+		if not (title or paused or guide):
+			if e.button_index == MOUSE_BUTTON_WHEEL_UP: game.select_bait(game.bait + 1)
+			if e.button_index == MOUSE_BUTTON_WHEEL_DOWN: game.select_bait(game.bait - 1)
+	if not (key or button):
+		return
+	if not e.pressed:
+		if held_action:
+			game.action(false)
+			held_action = false
+		return
+	if button and hud.click(pointer):
+		return
+	if guide or paused:
+		toggle_pause()
+	elif title:
+		start()
+	else:
+		held_action = true
+		game.action(true)
+
+
+func on_event(key: String) -> void:
+	match key:
+		"cast": sounds.play("cast", -4, [1.12, 0.91, 1.27][game.cast_style])
+		"load", "weather", "select":
+			sounds.play("click")
+			controls_age = 0
+		"drift": splash(0.46)
+		"bite":
+			splash(0.88)
+			sounds.play("bite")
+		"fight", "run":
+			splash(1.0)
+			last_burst = 0
+			touch_side = 0
+		"land": splash(1.44)
+		"show": sounds.play("win", -4)
+		"lost": sounds.play("cast", -9, 0.54)
+
+
+func splash(strength: float) -> void:
+	splash_time = 0
+	splash_power = strength
+	splash_point = Vector2(game.fish_yaw if game.state in [S.FIGHT, S.LAND] else game.cast_yaw, game.distance)
+	sounds.play("splash", -12.0 + strength * 6.0, 1.5 - 0.43 * strength)
+
+
+func demo() -> void:
+	match game.state:
+		S.READY:
+			game.action(false)
+			game.yaw = lerpf(game.yaw, 9 * sin(clock * 0.32) - 9, 0.04)
+			if game.age > 0.8: game.action(true)
+		S.LOAD:
+			if game.age > 0.54: game.action(false)
+		S.BITE:
+			if game.age > 0.47: game.action(true)
+		S.FIGHT:
+			if game.tension > 0.66: game.action(false)
+			if game.tension < 0.36: game.action(true)
+			steering = -game.surge_side
+		S.SHOW, S.LOST:
+			game.action(false)
+			if game.age > 2.6: game.action(true)
+
+
+func _process(delta: float) -> void:
+	hud.queue_redraw()
+	if paused or guide:
+		sounds.mix_loops(false, weather.y, 0.0)
+		return
+	var dt := minf(0.1, delta)
+	clock += dt
+	controls_age += dt
+	splash_time += dt
+	last_burst += dt
+	steering = float(Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)) - float(Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT))
+	if title:
+		demo()
+	elif steering == 0.0:
+		if game.state == S.FIGHT:
+			steering = touch_side
+		elif mouse_aim and clock - last_look < 1.4:
+			steering = signf(pointer.x - 720) * smoothstep(499.0, 702.0, absf(pointer.x - 720) - hud.margin)
+	if game.state == S.FIGHT and last_burst > 0.44 and game.run > 0:
+		splash(0.65)
+		last_burst = 0.0
+	game.update(dt, steering)
+	weather = weather.lerp(SKIES[game.weather], 1.0 - exp(-dt * 1.4))
+	tint = Color.WHITE.lerp(Color("9cadc5"), weather.y).lerp(Color("ffd298"), weather.z).lerp(Color("dbe6ee"), weather.x * 0.55)
+	var winding := game.held and game.state in [S.FIGHT, S.DRIFT]
+	sounds.mix_loops(winding, weather.y, game.tension if game.state == S.FIGHT else 0.0)
+	update_camera(dt)
+	water_point = Geo.polar(deg_to_rad(game.fish_yaw if game.state in [S.FIGHT, S.LAND] else game.cast_yaw), game.distance)
+	creek.animate(self, water_point, Geo.polar(deg_to_rad(splash_point.x), splash_point.y))
+	tackle.animate(self, dt, winding)
+
+
+func update_camera(dt: float) -> void:
+	var kick := 0.0
+	var focus := 0.0
+	var follow := Vector3.ZERO
+	match game.state:
+		S.LOAD:
+			kick = -4.0 * game.power
+			follow = Vector3(-0.021, 0.043, -0.026) * game.power
+		S.CAST:
+			kick = 23 * sin(game.age * 9.4) * exp(-game.age * 3.2)
+			follow = Vector3(0.031, -0.042, 0.035) * sin(game.age / Fishing.CAST_TIME[game.cast_style] * PI)
+		S.BITE:
+			follow = Vector3(0.044, 0.0, 0.012)
+		S.FIGHT:
+			kick = sin(clock * 17) * game.run * 1.7 - 9.0 * exp(-game.age * 6.0)
+			var run := game.surge_side * minf(game.run, 1.0)
+			follow.x = 0.104 * (1 - smoothstep(1.25, 8, game.distance)) + sin(2.4 * game.age) * 0.027
+			follow.y = run * 0.091 + 0.032 * sin(2.8 * game.age)
+			follow.z = 0.061 * run - steering * 0.035
+			focus = 0.06 + 0.055 * game.tension
+		S.LAND:
+			kick = 14.0 * cos(game.age * 4.0)
+			follow = Vector3(0.09, -0.087, -0.049) * cos(game.age * 2.2)
+		S.SHOW: focus = 0.05
+	lean = lean.lerp(follow, 1.0 - exp(-dt * 5.6))
+	pitch = 3.3 * sin(clock * 1.7) + kick
+	roll = 0.009 * sin(clock * 1.1) + 0.006 * cos(clock * 2.2) + kick * 0.001
+	zoom = lerpf(zoom, 1 + focus, 1.0 - exp(-5 * dt))
+	var yaw := clampf(deg_to_rad(game.yaw) + lean.y, -PI / 2, PI / 2)
+	camera.rotation = Vector3(Geo.PITCH - pitch * 0.0019 - lean.x, -yaw, -roll - lean.z)
+	camera.position.y = Geo.HEIGHT + sin(clock * 2.23) * 0.012
+	camera.fov = 52.0 / zoom
+	$Sun.light_color = tint
+
+
+func project(angle: float, meters: float) -> Vector2:
+	var point := Geo.polar(deg_to_rad(angle), meters)
+	if camera.is_position_behind(point):
+		return Vector2(-200 - hud.margin if angle < game.yaw else 1640 + hud.margin, 405)
+	return hud.to_local(camera.unproject_position(point))
