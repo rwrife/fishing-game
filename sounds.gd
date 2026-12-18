@@ -12,6 +12,8 @@ const CLIPS := {
 }
 const BIRDS := [preload("res://audio/warbler.ogg"), preload("res://audio/wren.ogg")]
 const FROGS := [preload("res://audio/bullfrog.ogg"), preload("res://audio/chorus.ogg")]
+const CURRENT_DB := -22.0
+const RIFFLES_DB := -24.0
 
 var players := {}
 var current := AudioStreamPlayer3D.new()
@@ -34,9 +36,9 @@ func _ready() -> void:
 		voice.unit_size = 8.0
 		voice.panning_strength = 0.72
 		add_child(voice)
-	flow(current, preload("res://audio/creek.ogg"), Vector3(-16.7, 0.1, -3.4), -15)
-	flow(riffles, preload("res://audio/riffles.ogg"), Vector3(-6.8, 0.1, -5.6), -17)
-	play("insects", -10)
+	flow(current, preload("res://audio/creek.ogg"), Vector3(-16.7, 0.1, -3.4), CURRENT_DB)
+	flow(riffles, preload("res://audio/riffles.ogg"), Vector3(-6.8, 0.1, -5.6), RIFFLES_DB)
+	play("insects", -11)
 
 
 func flow(source: AudioStreamPlayer3D, clip: AudioStreamOggVorbis, point: Vector3, volume: float) -> void:
@@ -58,7 +60,7 @@ func ambience(dt: float, weather: Vector3, listener: Camera3D) -> void:
 	for source in [current, riffles]:
 		var bearing := listener.global_position.direction_to(source.global_position)
 		var behind := smoothstep(-0.16, 0.89, listener.global_basis.z.dot(bearing))
-		var level := (-15.0 if source == current else -17.0) - 6.0 * behind - 2.0 * rain
+		var level := (CURRENT_DB if source == current else RIFFLES_DB) - 6.0 * behind - 12.0 * rain
 		source.volume_db = lerpf(source.volume_db, level, 1.0 - exp(-dt * 2.3))
 		source.attenuation_filter_cutoff_hz = lerpf(8800, 2650, behind)
 	players.insects.volume_db = -11.0 + 6.0 * dusk - 12.0 * rain
