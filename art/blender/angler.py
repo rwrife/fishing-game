@@ -19,7 +19,7 @@ ART = Path(__file__).resolve().parents[1]
 Z = Vector((0, 0, 1))
 X = Vector((1, 0, 0))
 Y = Vector((0, -1, 0))
-GRIP_SHIFT = Vector((.004, .008, .006))
+GRIP_SHIFT = Vector((.001, .012, .007))
 DIGITS = ('Thumb', 'Index', 'Middle', 'Ring', 'Pinky')
 
 # Flexion at each knuckle in degrees, relative to the previous phalanx.
@@ -182,10 +182,12 @@ def sculpt(name, skin, axis, wrist):
             # Fill the thenar pad under the thumb instead of making a narrow
             # continuous curve from the knuckle to the inside of the wrist.
             pad = (v.co - skin.parent.data.bones['Thumb1'].head_local).length
-            v.co += v.normal * (.0058 * math.exp(-(pad / .038) ** 2))
+            v.co += v.normal * (.0061 * math.exp(-(pad / .031) ** 2))
             # Slight opposition at the base of the thumb while the pad remains
             # planted on the spool. Round the web into the heel of the palm.
-            v.co += Vector((.003, .004, -.003)) * weights.get(groups['Thumb1'], 0)
+            v.co += Vector((.005, -.001, -.004)) * weights.get(groups['Thumb1'], 0)
+            knuckle = (v.co - skin.parent.data.bones['Thumb2'].head_local).length
+            v.co += v.normal * (.00165 * math.exp(-(knuckle / .012) ** 2))
             # Bring the thumb pad onto the spool; wrap the last phalanges
             # around the cork instead of letting them sink into it.
             v.co += Vector((-.004, .0025, -.001)) * weights.get(groups['Thumb3'], 0)
@@ -235,8 +237,8 @@ def sculpt(name, skin, axis, wrist):
                 v.co += across.normalized() * (radius - across.length) * fill * .54 * influence
             if name == 'grasp':
                 v.co += GRIP_SHIFT * smooth(-.064, .03, along) * influence
-                base = math.exp(-((section + .006) / .033)**2)
-                v.co += radial_side * (.006 * base * max(0, side)**2 * influence)
+                base = math.exp(-((section + .012) / .026)**2)
+                v.co += radial_side * (.0066 * base * max(0, side)**2 * influence)
         if along > -.032 and thumb + finger < .01:
             palm = 1 - smooth(-.025, 0, along)
             flex = smooth(0, .026, along)

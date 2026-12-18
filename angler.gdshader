@@ -29,10 +29,12 @@ float fine_hair(vec2 uv) {
 	p += dot(p, p.zyx + 31.71);
 	vec3 seed = fract((p.xyy + p.yzz) * p.zxy);
 	vec2 d = fract(grid) - 0.5;
-	float u = d.x + d.y * (0.12 + seed.y * 0.36) + d.y * d.y * 0.41 + 0.34 * (seed.x - 0.5);
+	d.y += 0.22 * (seed.x - 0.5);
+	float u = d.x + d.y * (0.035 + seed.y * 0.48) + d.y * d.y * 0.41 + 0.34 * (seed.x - 0.5);
 	float aa = max(0.015, fwidth(u));
 	float strand = 1.0 - smoothstep(0.0, aa, abs(u));
-	return strand * min(1.0, 0.033 / aa) * (1.0 - smoothstep(0.14, 0.46, abs(d.y))) * smoothstep(0.45, 0.89, seed.z);
+	float end = mix(0.19, 0.39, seed.y);
+	return strand * min(1.0, 0.033 / aa) * (1.0 - smoothstep(0.08, end, abs(d.y))) * smoothstep(0.39, 0.92, seed.z);
 }
 
 void fragment() {
@@ -63,7 +65,8 @@ void fragment() {
 		float vein = sin(TAU * (3.0 * UV2.x + UV2.y * 0.48 + field.x * 0.14));
 		vein = smoothstep(0.925, 0.998, vein) * smoothstep(-0.26, 0.29, field.y);
 		skin *= 1.0 + arm * (field.y * vec3(0.11, 0.19, 0.23) - vein * vec3(0.091, 0.038, 0.025));
-		skin *= 1.0 - arm * fine_hair(UV2) * vec3(0.69, 0.76, 0.78);
+		float hair = fine_hair(UV2 + field * vec2(0.009, 0.003));
+		skin *= 1.0 - arm * hair * smoothstep(-0.33, 0.12, field.x) * vec3(0.69, 0.76, 0.78);
 		// Blood flow at flexed knuckles and compression around the grip.
 		vec3 flush = mix(vec3(1.0), vec3(1.02, 0.79, 0.71), COLOR.g);
 		vec3 tan = mix(vec3(1.0), vec3(0.82, 0.74, 0.68), smoothstep(0.71, 1.0, COLOR.b));
