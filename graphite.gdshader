@@ -23,11 +23,12 @@ void fragment() {
 		CLEARCOAT = 0.63;
 		CLEARCOAT_ROUGHNESS = 0.28;
 	} else if (finish == 1) {
-		float ring = floor(mm.z / 9.5);
+		float ring = floor((mm.z + 0.62 * sin(mm.z * 0.29)) / 9.5);
 		float pits = grain(mm * vec3(0.3, 0.3, 1.4));
 		float pores = grain(mm * 2.5);
 		float cork = 0.8 + 0.17 * grain(vec3(ring)) + 0.17 * pores;
-		cork -= 0.34 * smoothstep(0.9, 1.0, pits) + 0.13 * step(0.974, fract(mm.z / 9.5));
+		cork -= 0.31 * smoothstep(0.9, 1.0, pits) + 0.09 * step(0.974, fract((mm.z + 0.62 * sin(mm.z * 0.29)) / 9.5));
+		cork *= 0.87 + 0.09 * grain(floor(mm * vec3(0.23, 0.29, 0.54))) + 0.05 * sin(mm.x * 0.32 + mm.z * 0.4);
 		float pads = 1.0 - smoothstep(2.0, 11.0, abs(mod(mm.z - 13.0, 20.0) - 10.0));
 		cork *= 1.0 - 0.39 * pads * smoothstep(4.0, 16.0, -mm.x) * (1.0 - smoothstep(86.0, 97.0, mm.z));
 		ALBEDO = base * cork;

@@ -27,6 +27,8 @@ var lean := Vector3.ZERO
 var splash_time := 10.0
 var splash_point := Vector3.ZERO
 var splash_power := 1.0
+var tail_submerged := false
+var splash_direction := Vector3.ZERO
 var sprays: Array[Splash] = [Splash.new(), Splash.new(), Splash.new()]
 var water_point := Vector3.ZERO
 var steering := 0.0
@@ -214,8 +216,9 @@ func on_event(key: String) -> void:
 			last_burst = 0
 			touch_side = 0
 		"land":
+			tail_submerged = true
 			var kick := Geo.polar(deg_to_rad(game.fish_yaw) + PI / 2, -0.86 * game.surge_side)
-			splash(0.6 + game.length_cm * 0.013, kick - Geo.polar(deg_to_rad(game.fish_yaw), 0.35))
+			splash(0.47 + game.length_cm * 0.009, kick - Geo.polar(deg_to_rad(game.fish_yaw), 0.35))
 		"boost": sounds.play("click", -9, 1.32)
 		"show": sounds.play("win", -4)
 		"lost": sounds.play("cast", -9, 0.54)
@@ -226,17 +229,29 @@ func run_spray() -> Vector3:
 
 
 func splash(strength: float, direction := Vector3.ZERO) -> void:
-	splash_time = 0
-	splash_power = strength
-	splash_point = Geo.polar(deg_to_rad(game.line_yaw()), game.distance)
-	var spray: Splash = sprays.pop_front()
-	spray.burst(clock, splash_point, strength, direction)
-	sprays.append(spray)
+	spray_at(Geo.polar(deg_to_rad(game.line_yaw()), game.distance), strength, direction)
 	if game.state == S.LAND:
 		var size := smoothstep(14.0, 61.0, game.length_cm)
 		sounds.play("lift", lerpf(-5.0, -1.5, size), lerpf(1.16, 0.89, size))
 	else:
 		sounds.play("splash", -12.0 + strength * 6.0, 1.5 - 0.43 * strength)
+
+
+func spray_at(point: Vector3, strength: float, direction: Vector3) -> void:
+	splash_time = 0
+	splash_power = strength
+	splash_point = point
+	splash_direction = direction
+	var spray: Splash = sprays.pop_front()
+	spray.burst(clock, point, strength, direction)
+	sprays.append(spray)
+
+
+func tail_exit(tail: Vector3) -> void:
+	if tail_submerged and tail.y >= 0.0 and game.age > 0.12:
+		tail_submerged = false
+		tail.y = 0.0
+		spray_at(tail, 0.31 + game.length_cm * 0.011, -run_spray() * 1.5)
 
 
 func demo() -> void:
@@ -289,9 +304,9 @@ func _process(delta: float) -> void:
 	update_camera(dt)
 	sounds.ambience(dt, weather, camera)
 	water_point = Geo.polar(deg_to_rad(game.line_yaw()), game.distance)
+	tackle.animate(self, dt, winding)
 	creek.animate(self, water_point, splash_point)
 	for spray in sprays: spray.animate(clock, tint)
-	tackle.animate(self, dt, winding)
 	sounds.mix_loops(winding and tackle.reach >= 1.0, weather.y, game.crank_speed())
 
 

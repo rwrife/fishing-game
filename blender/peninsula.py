@@ -199,6 +199,10 @@ def tuft(x, y, length, count):
         blade = length * uniform(.54, 1.19)
         width = uniform(.003, .009)
         bow = uniform(.1, 1.19)
+        flattened = (sin(a*7.63 + x*3.72 + y*6.2) > .41)
+        if flattened:
+            bow = 1.23 + .16 * cos(a*3.7)
+            blade *= .82
         base = Vector((x, y, 0)) + out * (bow * length * .24)
         base.z = height(base.x, base.y) - .019
         tint = color if rng.random() < .82 else rng.choice(["c5a567", "b18a4d", "d2b075"])
@@ -206,11 +210,11 @@ def tuft(x, y, length, count):
         for j in range(5):
             t = j * .25
             p = base + blade * (out * (bow * t**1.5) + Vector((.13*t*t, 0, t - .69*bow*t*t)))
-            if j == 4:
+            if j == 4 and not flattened:
                 k = plants.point(p, (.5, 0), paint(tint, value))
                 plants.faces.append((k-2, k-1, k))
                 break
-            edge = (side*cos(t*twist) + out*sin(t*twist)) * width * (1-t**2)
+            edge = (side*cos(t*twist) + out*sin(t*twist)) * width * (1-(.73 if flattened else 1)*t**2)
             for s in (-1, 1):
                 k = plants.point(p + s*edge, ((s+1)/2, 1-t), paint(tint, value * (.25 + .77*t + .08*s)))
             if j:

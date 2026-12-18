@@ -180,7 +180,10 @@ def sculpt(name, skin, axis, wrist):
             # Fill the thenar pad under the thumb instead of making a narrow
             # continuous curve from the knuckle to the inside of the wrist.
             pad = (v.co - skin.parent.data.bones['Thumb1'].head_local).length
-            v.co += v.normal * (.0043 * math.exp(-(pad / .033) ** 2))
+            v.co += v.normal * (.0058 * math.exp(-(pad / .038) ** 2))
+            # Slight opposition at the base of the thumb while the pad remains
+            # planted on the spool. Round the web into the heel of the palm.
+            v.co += Vector((.003, .004, -.003)) * weights.get(groups['Thumb1'], 0)
             # Bring the thumb pad onto the spool; wrap the last phalanges
             # around the cork instead of letting them sink into it.
             v.co += Vector((-.004, .0025, -.001)) * weights.get(groups['Thumb3'], 0)
@@ -207,16 +210,24 @@ def sculpt(name, skin, axis, wrist):
         if along > -.056:
             influence = 1 - smooth(0, .6, thumb + finger)
             t = smooth(-.046, .046, along) * influence
-            bulk = .173 + .073 * math.exp(-((along - .088) / .072) ** 2)
+            bulk = .164 + .055 * math.exp(-((along - .097) / .076) ** 2)
             ridge = radial.normalized().dot(old_axis.cross(Z).normalized())
-            bulk += .065 * ridge * math.exp(-((along - .12) / .073) ** 2)
+            bulk += .037 * ridge * math.exp(-((along - .12) / .073) ** 2)
             # The wrist stays elliptical between the two bony prominences.
             side = radial.normalized().dot(radial_side)
             styloid = math.exp(-((along - .009 + .005 * side) / .014) ** 2) * side**6
             profile = radial * (t * bulk) + radial.normalized() * .0026 * styloid * influence
             v.co = wrist + Quaternion().slerp(turn, t) @ (v.co - wrist + profile)
+            # A soft tissue envelope across the radius and ulna, not the
+            # compressed tendon furrows of the flexed source pose.
+            section = (v.co - wrist).dot(axis)
+            across = v.co - wrist - section * axis
+            fill = smooth(-.024, .014, section) * (1 - smooth(.068, .178, section))
+            radius = .027 + .008 * (1 - side*side) + .006 * smooth(.013, .126, section)
+            if across.length > .001:
+                v.co += across.normalized() * (radius - across.length) * fill * .54 * influence
             if name == 'grasp':
-                v.co -= axis * .006 * smooth(-.056, .019, along) * influence
+                v.co += Vector((-.004, .008, -.008)) * smooth(-.056, .021, along) * influence
         if along > -.032 and thumb + finger < .01:
             palm = 1 - smooth(-.025, 0, along)
             flex = smooth(0, .026, along)
@@ -324,9 +335,10 @@ def build(name, original):
     bpy.ops.object.mode_set(mode='EDIT')
     edit = rig.data.edit_bones
     if name == 'grasp':
-        wrist -= axis * .006
+        shift = Vector((-.004, .008, -.008))
+        wrist += shift
         for joint in ('Palm', 'Forearm'):
-            edit[joint].translate(-axis * .006)
+            edit[joint].translate(shift)
     carpus = edit.new('Carpus')
     carpus.parent = edit['Palm']
     carpus.head = wrist

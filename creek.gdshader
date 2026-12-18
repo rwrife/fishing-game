@@ -15,6 +15,7 @@ uniform vec3 haze : source_color;
 uniform float fog_density;
 uniform float clock;
 uniform vec2 strike;
+uniform vec2 kick;
 uniform vec2 bait;
 uniform float disturbance;
 uniform float splash_power = 1.0;
@@ -117,13 +118,14 @@ void fragment() {
 			vec2 local = eddy.rg * 2.0 - 1.0 + (rolls.rg - 0.5) * 0.076 + noise * 0.15;
 			float radius = length(local);
 			float spin = sign(eddy.b - 0.5);
-			float angle = spin * (clock * 1.8 + radius * 5.6);
+			float pulse = sin(clock * 1.31 + dot(p, vec2(0.73, 1.67)));
+			float angle = spin * (clock * 1.52 + pulse * 0.38 + radius * (5.2 + 0.42 * spin));
 			vec2 cs = vec2(cos(angle), sin(angle));
 			vec2 curl = mat2(cs, vec2(-cs.y, cs.x)) * local;
 			vec2 foam_uv = curl * vec2(0.085, 0.29) + wind * 0.032 + vec2(spin, clock * 0.027);
 			vec2 whorl = texture(surface, foam_uv, -0.65).rg;
 			float strand = smoothstep(0.49, 0.75, whorl.r + 0.27 * (whorl.g - 0.5) + (bubbles - 0.5) * 0.3);
-			foam = mix(foam, strand * (0.36 + bubbles * 0.66), eddy.a);
+			foam = mix(foam, strand * (0.36 + bubbles * 0.66), eddy.a * (0.76 + 0.22 * pulse));
 			slope = mix(slope, wind * 0.23 + vec2(local.y, -local.x) * spin * (whorl.g - 0.38) * 0.7, eddy.a * 0.77);
 		}
 	}
@@ -134,7 +136,8 @@ void fragment() {
 		vec2 delta = p - strike - velocity * age * 0.71 * (1.0 - 0.34 * mouth);
 		vec2 wash = texture(surface, (delta + strike * 0.32) * 0.74 + slope * 0.21).rg - 0.5;
 		vec2 broken = delta + (slope + wash * 0.23) * (0.16 + age * 0.29);
-		float radius = length(broken);
+		float wake_bias = dot(normalize(broken + 0.00001), kick);
+		float radius = length(broken) * (1.0 - 0.15 * wake_bias);
 		float front = (0.15 + 1.67 * age / (1.0 + age * 0.38)) * (0.48 + power * 0.64);
 		float ring = radius - front;
 		float fade = (1.0 - smoothstep(0.06, 1.14 + power * 1.52, age)) * sqrt(power);
@@ -145,11 +148,12 @@ void fragment() {
 		float wake = disturbance * exp(-d * 2.67);
 		slope += normalize(trail + 0.00001) * wake * sin(d * 32.0 - clock * 9.4) * 0.44;
 		float foam_radius = (0.17 + 0.39 * smoothstep(0.0, 0.57, age)) * power;
-		vec2 churn_offset = (broken + wash * (0.16 + 0.32 * age)) * vec2(0.83, 1.34);
+		vec2 churn_offset = (broken - kick * min(age, 0.46) * 0.31 + wash * (0.16 + 0.32 * age)) * vec2(0.83, 1.34);
 		float churn = exp(-length(churn_offset) / foam_radius - 1.88 * age) * fade * (1.8 + wash.y) + wake * 0.64;
 		vec2 bubbles = texture(surface, delta * 1.16 + slope * 0.58 + clock * 0.068).rg;
 		foam += smoothstep(0.47, 0.93, bubbles.x + churn * 0.3) * min(1.0, churn * 2.2) * (bubbles.y + 0.29);
 		foam += fade * exp(-abs(ring) * 18.0 - age * 1.9) * smoothstep(0.27, 0.82, bubbles.y + wash.x * 0.42);
+		foam += max(0.0, wake_bias) * fade * exp(-abs(ring) * 16.0 - age * 2.1) * bubbles.y;
 		foam += (1.0 - smoothstep(0.42, 0.82, power)) * (1.0 - smoothstep(0.03, 0.33, age))
 			* smoothstep(0.38, 0.75, bubbles.r) * exp(-radius * 4.5);
 	}

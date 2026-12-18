@@ -115,7 +115,12 @@ func check_landing() -> void:
 	g.enter(S.LAND)
 	check(river.sounds.players.lift.playing, "Lifting a fish must play the dedicated splash")
 	var lure: Node3D = tackle.lures[g.bait]
-	for i in 36: river._process(1.0 / 60.0)
+	var initial_impact: Vector3 = river.splash_point
+	river._process(1.0 / 60.0)
+	check(tackle.fish.to_global(Vector3.RIGHT).y < 0, "The fish should start the lift underwater")
+	for i in 35: river._process(1.0 / 60.0)
+	check(not river.tail_submerged and initial_impact.distance_to(river.splash_point) > 0.05,
+		"Tail exit should disturb the water at the fish rather than the original hook position")
 	var drop: Vector3 = tackle.release_points[0]
 	for i in 41: river._process(1.0 / 60.0)
 	check(not drop.is_zero_approx() and drop == tackle.release_points[0],

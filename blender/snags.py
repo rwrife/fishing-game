@@ -80,6 +80,16 @@ limb([(-3.42, .65, -.32, .13), (-2.67, .51, .04, .19), (-2.31, .45, .1, .17),
       (-1.52, .28, .14, .22), (-1.03, .33, .22, .225)], 24)
 limb([(-2.62, .51, .04, .08), (-2.83, .45, .42, .058), (-3.08, .31, .56, .023)])
 
+# Splits follow the grain on the weathered crowns, with pale exposed tips.
+for base, radius in [((-1.23, .34, 1.92), .26), ((1.09, -.89, .6), .31), ((2.3, .79, .99), .15)]:
+    for j in range(13):
+        a = j * 2.4
+        radial = Vector((cos(a), sin(a), 0))
+        start = Vector(base) + radial * (.84 * radius)
+        tip = start + radial * rng.uniform(-.05, .08) + Vector((0, 0, rng.uniform(.14, .46)))
+        mid = start.lerp(tip, .65) + Vector((.018, -.006, 0))
+        limb([(*start, .031), (*mid, .016), (*tip, .005)], 6, True)
+
 mesh = bpy.data.meshes.new("Storm breaks")
 mesh.from_pydata(verts, [], faces, shade_flat=False)
 mesh.update()
@@ -100,16 +110,28 @@ for x, y, width, depth in [(-2.34, -.22, 1.14, .81), (-1.37, -.8, .74, .66),
         a, d = rng.uniform(0, tau), rng.random() ** .57
         cx, cy = x + width * d * cos(a), y + depth * d * sin(a)
         level, tone = rng.uniform(.009, .021), rng.uniform(.22, .97)
-        radius = rng.uniform(.07, .36) * (1.12 - d * .7)
+        radius = rng.uniform(.052, .31) * (1.12 - d * .7)
         center = len(verts)
         verts.append((cx, cy, level + .01))
         colors.append((tone, 0, 1, 1))
         for j in range(8):
             r = radius * rng.uniform(.54, 1.45)
             theta = tau * j / 8
-            verts.append((cx + r*cos(theta), cy + r*sin(theta), level))
+            verts.append((cx + r*cos(theta), cy + r*sin(theta), level + rng.uniform(-.029, .006)))
             colors.append((tone * rng.uniform(.42, 1), 0, 1, 1))
             faces.append((center, center + 1 + j, center + 1 + (j+1) % 8))
+        # Wet fronds dip below the surface where the mat feathers out.
+        if d > .5:
+            for j in range(4):
+                k = len(verts)
+                a = rng.uniform(0, tau)
+                length = rng.uniform(.07, .24)
+                for f in (0, .44, 1):
+                    p = Vector((cx + f * length * cos(a), cy + f * length * sin(a), level - f*f*length*.52))
+                    w = (1.02-f)*.017
+                    verts.extend([p+Vector((w, 0, 0)), p-Vector((w, 0, 0))])
+                    colors.extend([(tone * (1-.57*f), 0, 1, 1)] * 2)
+                faces.extend([(k, k+1, k+3, k+2), (k+2, k+3, k+5, k+4)])
 
 # Uneven trailing moss, attached along the branch rather than floating billboards.
 for start, end, drop in [((-1.6, .16, 1.69), (-1.83, .12, 1.71), .81),

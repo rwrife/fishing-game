@@ -24,7 +24,7 @@ void fragment() {
 	ALBEDO = COLOR.rgb;
 	if (bird) {
 		float range_m = length(VERTEX);
-		ALBEDO = mix(vec3(0.16, 0.18, 0.21), ALBEDO, 0.76 - 0.35 * smoothstep(9.0, 42.0, range_m));
+		ALBEDO = mix(vec3(0.18, 0.20, 0.22), ALBEDO, 0.63 - 0.29 * smoothstep(6.0, 32.0, range_m));
 		EMISSION = vec3(0.035, 0.044, 0.052) * smoothstep(8.0, 40.0, range_m);
 	}
 	ROUGHNESS = bird ? 0.84 : 0.31;

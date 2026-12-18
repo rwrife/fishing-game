@@ -3,6 +3,11 @@ render_mode cull_disabled, diffuse_burley;
 
 uniform sampler2D atlas : source_color, repeat_disable, filter_linear_mipmap_anisotropic;
 uniform sampler2D relief : hint_normal, repeat_disable, filter_linear_mipmap_anisotropic;
+varying float water_y;
+
+void vertex() {
+	water_y = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y;
+}
 
 void fragment() {
 	vec3 base = texture(atlas, UV).rgb;
@@ -35,4 +40,8 @@ void fragment() {
 		CLEARCOAT_ROUGHNESS = 0.13;
 		METALLIC = 0.0;
 	}
+	float depth = smoothstep(0.0, 0.31, -water_y);
+	ALBEDO = mix(ALBEDO, vec3(0.083, 0.135, 0.102), depth * 0.84);
+	EMISSION *= 1.0 - depth;
+	SPECULAR *= 1.0 - depth;
 }

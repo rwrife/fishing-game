@@ -140,6 +140,7 @@ func animate(river, point: Vector3, hit: Vector3) -> void:
 	var fighting: bool = river.game.state == river.S.FIGHT
 	lake.set_shader_parameter("clock", clock)
 	lake.set_shader_parameter("strike", Vector2(hit.x, hit.z))
+	lake.set_shader_parameter("kick", Vector2(river.splash_direction.x, river.splash_direction.z))
 	lake.set_shader_parameter("splash_power", river.splash_power)
 	lake.set_shader_parameter("bait", Vector2(point.x, point.z))
 	lake.set_shader_parameter("impact", time)
