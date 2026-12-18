@@ -2,6 +2,7 @@ extends SceneTree
 
 const Fishing := preload("res://fishing.gd")
 const Fish := preload("res://fish.gd")
+const Tilt := preload("res://tilt.gd")
 const S := Fishing.State
 var river
 var failed := false
@@ -278,16 +279,44 @@ func run() -> void:
 	river._process(1.0 / 60.0)
 	check(g.state == S.FIGHT and g.held and g.countering, "Multi-touch counter and reel")
 	check(handle.basis.y.is_equal_approx(knob), "The crank should wait until the hand reaches the knob")
+	tap(2, Vector2(145, 470), false)
+	drag.index = 1
+	drag.position = cast + Vector2.LEFT * 85
+	river._input(drag)
+	river._process(1.0 / 60.0)
+	check(g.countering and g.held, "Dragging the reel itself should counter without a second finger")
+	g.surge_side = -1
+	drag.position = cast + Vector2.RIGHT * 75
+	river._input(drag)
+	river._process(1.0 / 60.0)
+	check(g.countering and g.held, "Reel drag should reverse direction without releasing")
 	for i in 12: river._process(1.0 / 60.0)
 	check(knob.signed_angle_to(handle.basis.y, Vector3.LEFT) > 0.0, "Reel must turn counterclockwise from the crank side")
-	for i in 34:
+	for i in 25:
 		river._process(1.0 / 60.0)
 		check_wrist(river.tackle.grip)
 		check_wrist(river.tackle.hand)
+	tap(1, cast, false)
+	check(river.reel_side == 0.0 and not g.held, "Lifting the reel finger must clear its steering input")
+	check(Tilt.horizontal(0, 20, 0) > 0.3 and Tilt.horizontal(20, 0, 90) > 0.3 and Tilt.horizontal(20, 0, 270) < -0.3,
+		"Tilt steering should follow the screen in portrait and both landscape orientations")
+	river.tilt.strength = 0.8
+	river._process(1.0 / 60.0)
+	check(g.countering, "Tilting against the run should steer with no touch")
+	tap(2, Vector2(100, 470), true)
+	river._process(1.0 / 60.0)
+	check(river.steering < 0, "Touch must override a conflicting tilt")
+	tap(2, Vector2(100, 470), false)
+	river.tilt.disable()
 	river.toggle_pause()
 	var distance := g.distance
 	river._process(0.1)
 	check(g.distance == distance and not g.held, "Pause must freeze the fight and release input")
+	var option: Vector2 = river.hud.tilt_rect().get_center()
+	for down in [true, false]: tap(0, option, down)
+	check(river.paused and river.tilt.enabled, "The tilt option must opt in without dismissing the pause menu")
+	for down in [true, false]: tap(0, option, down)
+	check(river.paused and not river.tilt.enabled, "The tilt option must also let players return to touch only")
 	root.size = Vector2i(390, 844)
 	await process_frame
 	check(river.hud.narrow, "Rotating a phone must enable the full-height layout")

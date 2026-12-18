@@ -39,7 +39,7 @@ Open [the local game](http://127.0.0.1:8000/) in a WebGL 2 browser. The single-t
 
 | Action | Keyboard / mouse | Touch |
 | --- | --- | --- |
-| Aim or counter a run | Point at the water; move to either side to pan. A / D or arrows also turn. | Swipe the water |
+| Aim or counter a run | Point at the water; move to either side to pan. A / D or arrows also turn. | Swipe the water, drag **Reel** sideways, or tilt during a fight |
 | Choose a lure before casting | 1–3, Q / E or mouse wheel | Tap the lure |
 | Change weather | W | Tap the weather |
 | Cast | Hold left click and release in gold, or hold Space for a distance-based cast | Hold **Cast**, aim with another finger, release |
@@ -49,6 +49,8 @@ Open [the local game](http://127.0.0.1:8000/) in a WebGL 2 browser. The single-t
 Press **F** for fullscreen or **H** to hide the HUD.
 
 When **Strike** flashes, press again to set the hook. Reel in short bursts to keep tension in the green. Ease off before the line snaps, then press again as the marker falls into the gold band for a **Power Reel** burst. Steer against a run to keep the fish from taking line. Heavier fish, time in the safe zone and consecutive catches increase your score.
+
+Fish farther out pull harder, run more frequently and take more line if you don't counter. Resistance eases as you reel them closer. On a phone, hold **Reel** and slide your thumb left or right, or turn on **Pause → Tilt steering** and lean the phone to counter a run. Allow motion access if prompted. Touch stays available if the sensor is unavailable or permission is denied.
 
 Each cast gets **one chance at a bite** after the lure spends enough time in fishable water. Odds range from 25% for a poor match to 50% for an ideal one. The lure panel suggests a bait or target species as you aim. The fish respond to where the lure has drifted and the weather at the time of the bite. A blank cast doesn't break your streak. Once a fish strikes, hooking and landing it are up to you.
 

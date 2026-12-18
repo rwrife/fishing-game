@@ -7,11 +7,13 @@ const Tackle := preload("res://tackle.gd")
 const Geo := preload("res://geometry.gd")
 const Creek := preload("res://creek.gd")
 const Splash := preload("res://splash.gd")
+const Tilt := preload("res://tilt.gd")
 const SKIES := [Vector3.ZERO, Vector3.RIGHT, Vector3.UP, Vector3.BACK]
 
 var creek := Creek.new()
 var game := Fishing.new(creek.water_depth)
 var sounds := Sounds.new()
+var tilt := Tilt.new()
 var tackle := Tackle.new()
 var title := true
 var paused := false
@@ -39,6 +41,9 @@ var last_look := -INF
 var last_burst := 0.0
 var mobile := DisplayServer.is_touchscreen_available()
 var action_finger := -1
+var tilt_finger := -1
+var reel_origin := 0.0
+var reel_side := 0.0
 var look_finger := -1
 var look_origin := 0.0
 
@@ -48,6 +53,7 @@ var look_origin := 0.0
 
 func _ready() -> void:
 	add_child(sounds)
+	add_child(tilt)
 	add_child(creek)
 	for spray in sprays: add_child(spray)
 	camera.add_child(tackle)
@@ -71,6 +77,8 @@ func start() -> void:
 	last_look = -INF
 	look_finger = -1
 	action_finger = -1
+	reel_side = 0
+	touch_side = 0
 	var heading := game.yaw
 	game = Fishing.new(creek.water_depth)
 	game.event.connect(on_event)
@@ -86,6 +94,8 @@ func toggle_pause() -> void:
 		held_action = false
 		look_finger = -1
 		action_finger = -1
+		tilt_finger = -1
+		reel_side = 0
 		touch_side = 0
 		game.mouse_target = Vector2.ZERO
 		last_look = -INF
@@ -109,9 +119,18 @@ func touch(e: InputEventScreenTouch) -> void:
 	game.mouse_target = Vector2.ZERO
 	last_look = -INF
 	pointer = hud.to_local(e.position)
+	if paused and hud.tilt_rect().has_point(pointer) and not e.canceled:
+		if e.pressed:
+			tilt_finger = e.index
+		elif e.index == tilt_finger:
+			tilt_finger = -1
+			tilt.toggle()
+		return
 	if not e.pressed:
+		if e.index == tilt_finger: tilt_finger = -1
 		if e.index == action_finger:
 			action_finger = -1
+			reel_side = 0
 			game.action(false)
 		if e.index == look_finger:
 			look_finger = -1
@@ -126,12 +145,13 @@ func touch(e: InputEventScreenTouch) -> void:
 	elif pointer.distance_to(hud.action_center()) <= 107 * hud.ui_scale or game.state in [S.SHOW, S.LOST, S.BITE]:
 		if action_finger < 0:
 			action_finger = e.index
+			reel_origin = e.position.x
 			game.action(true)
 	elif look_finger < 0:
 		look_origin = e.position.x
 		look_finger = e.index
 		if game.state == S.FIGHT:
-			touch_side = -1 if pointer.x < 470 else 1
+			touch_side = -1 if pointer.x < 720 else 1
 
 
 func _input(e: InputEvent) -> void:
@@ -139,7 +159,10 @@ func _input(e: InputEvent) -> void:
 		touch(e)
 		return
 	if e is InputEventScreenDrag:
-		if e.index == look_finger:
+		if e.index == action_finger and game.state == S.FIGHT:
+			var drag: float = e.position.x - reel_origin
+			reel_side = signf(drag) * smoothstep(10.0, 70.0 * hud.ui_scale, absf(drag))
+		elif e.index == look_finger:
 			if game.state == S.FIGHT:
 				touch_side = clampf((e.position.x - look_origin) / 90.0, -1, 1)
 			elif game.state in [S.READY, S.LOAD, S.DRIFT]:
@@ -244,7 +267,7 @@ func on_event(key: String) -> void:
 		"run":
 			splash(0.56 + game.length_cm * 0.009, run_spray())
 			last_burst = 0
-			touch_side = 0
+			if look_finger < 0: touch_side = 0
 		"land":
 			tail_submerged = true
 			var kick := Geo.polar(deg_to_rad(game.fish_yaw) + PI / 2, -0.86 * game.surge_side)
@@ -321,6 +344,8 @@ func _process(delta: float) -> void:
 	elif steering == 0.0:
 		if game.state == S.FIGHT:
 			steering = touch_side
+			if look_finger < 0 and mobile and (reel_side != 0.0 or touch_side == 0.0):
+				steering = reel_side if reel_side != 0.0 else tilt.strength
 		elif pointer.is_finite() and (game.mouse_target != Vector2.ZERO or (game.state == S.DRIFT and clock - last_look < 1.4)):
 			var side: float = (pointer.x - 720.0) / (720.0 + hud.margin)
 			steering = signf(side) * smoothstep(0.76, 0.99, absf(side))

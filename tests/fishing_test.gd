@@ -166,6 +166,27 @@ func check_range() -> void:
 			check(g.cast_distance > 15 and g.cast_distance <= g.reach(65), "An overpowered cast should pass the target but stay in range")
 
 
+func check_long_line() -> void:
+	var near := hook(72, 2, 0)
+	var far := hook(72, 2, 0)
+	near.distance = 6.0
+	far.distance = 22.0
+	near.update(0.1, 0)
+	far.update(0.1, 0)
+	check(far.tension > near.tension and 22.0 - far.distance < 6.0 - near.distance,
+		"A fish farther out must build tension faster and give up less line")
+	near.next_run = 0
+	far.next_run = 0
+	near.action(false)
+	far.action(false)
+	var near_start := near.distance
+	var far_start := far.distance
+	near.update(0.1, 0)
+	far.update(0.1, 0)
+	check(far.distance - far_start > near.distance - near_start and far.next_run < near.next_run,
+		"Long-range runs should take more line and give less recovery time")
+
+
 func _initialize() -> void:
 	check_current()
 	check_sizes()
@@ -173,6 +194,7 @@ func _initialize() -> void:
 	check_power_reel()
 	check_cast_odds()
 	check_range()
+	check_long_line()
 	var game := Fishing.new()
 	check(game.attraction(0, -60, 0, 0, 7) > game.attraction(0, -60, 2, 0, 7), "Lure preference")
 	check(game.attraction(2, 70, 2, 2, 22) > game.attraction(2, 70, 2, 0, 22), "Weather preference")
