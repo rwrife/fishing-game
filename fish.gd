@@ -38,6 +38,8 @@ func set_species(index: int) -> void:
 		var mat := ShaderMaterial.new()
 		if mesh.mesh.surface_get_material(i).resource_name == &"Fins":
 			mat.shader = preload("res://art/fish/fins.gdshader")
+			# Keep translucent fins in front of the water's screen-space refraction pass.
+			mat.render_priority = 1
 		else:
 			mat.shader = preload("res://art/fish/skin.gdshader")
 		mat.set_shader_parameter("atlas", atlas)

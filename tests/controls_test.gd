@@ -1,6 +1,7 @@
 extends SceneTree
 
 const Fishing := preload("res://fishing.gd")
+const Fish := preload("res://fish.gd")
 const S := Fishing.State
 var river
 var failed := false
@@ -33,6 +34,50 @@ func check_finger_lengths() -> void:
 				check(is_equal_approx(length, other), "%s stretches %s" % [pose.name, bone])
 
 
+func check_sun() -> void:
+	var sun: DirectionalLight3D = river.get_node("Sun")
+	var g: Fishing = river.game
+	var original := g.yaw
+	var daylight := sun.global_basis.z
+	for sky in [Fishing.Weather.FAIR, Fishing.Weather.SUNSET, Fishing.Weather.RAIN, Fishing.Weather.MIST]:
+		g.weather = sky
+		river.weather = river.SKIES[sky]
+		g.yaw = -70
+		river._process(0.0)
+		var direction := sun.global_basis.z
+		var color := sun.light_color
+		var energy := sun.light_energy
+		g.yaw = 70
+		river._process(0.0)
+		check(sun.global_basis.z.is_equal_approx(direction) and sun.light_color == color and sun.light_energy == energy,
+			"Turning from river to lake must not change the sun")
+		if sky == Fishing.Weather.FAIR: daylight = direction
+		if sky == Fishing.Weather.SUNSET: check(direction.y < daylight.y, "Golden hour must lower the sun")
+	g.yaw = original
+	g.weather = Fishing.Weather.FAIR
+	river.weather = Vector3.ZERO
+	river._process(0.0)
+
+
+func check_fish_rigs() -> void:
+	var fish: Fish = river.tackle.fish
+	var models := {}
+	for index in Fishing.SPECIES.size():
+		fish.set_species(index)
+		models[fish.model.scene_file_path] = true
+		var tail := fish.bones.find_bone("TailTip")
+		var jaw := fish.bones.find_bone("Jaw")
+		fish.animate(0.0, false)
+		var first := fish.bones.get_bone_global_pose(tail)
+		fish.animate(0.12, false)
+		check(not first.is_equal_approx(fish.bones.get_bone_global_pose(tail)), "Swimming must move the tail")
+		fish.animate(0.0, true)
+		var grip := fish.lip_anchor()
+		fish.animate(0.21, true)
+		check(jaw >= 0 and grip.distance_to(fish.lip_anchor()) > 0.00001, "The grip must follow the moving lower jaw")
+	check(models.size() == Fishing.SPECIES.size(), "Each catch needs its own rigged model")
+
+
 func _initialize() -> void:
 	run.call_deferred()
 
@@ -43,12 +88,14 @@ func run() -> void:
 	root.add_child(river)
 	river.set_process(false)
 	check_finger_lengths()
+	check_fish_rigs()
 	for i in 1500: river._process(1.0 / 60.0)
 	check(river.title and river.game.landed > 0, "Title demo must play through the catch")
 	tap(0, Vector2(235, 552), true)
 	tap(0, Vector2(235, 552), false)
 	var g: Fishing = river.game
 	check(not river.title and g.landed == 0 and g.state == S.READY, "Start must reset the demo")
+	check_sun()
 	tap(1, Vector2(103, 720), true)
 	tap(1, Vector2(103, 720), false)
 	tap(1, Vector2(130, 65), true)
@@ -75,8 +122,11 @@ func run() -> void:
 	tap(2, Vector2(145, 470), true)
 	g.run = 0.8
 	g.surge_side = 1
+	var handle: Node3D = river.tackle.handle
+	var knob := handle.basis.y
 	river._process(1.0 / 60.0)
 	check(g.state == S.FIGHT and g.held and g.countering, "Multi-touch counter and reel")
+	check(knob.signed_angle_to(handle.basis.y, Vector3.LEFT) > 0.0, "Reel must turn counterclockwise from the crank side")
 	river.toggle_pause()
 	var distance := g.distance
 	river._process(0.1)

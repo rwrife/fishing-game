@@ -20,6 +20,10 @@ const PREFERRED_BAIT := [0, 1, 2, 0]
 const CAST_TIME := [0.76, 0.91, 0.63]
 const MIN_CAST := 3.4
 const LANDING_DISTANCE := 2.85
+const GRAVEL_APRON := 4.0
+const MIN_DEPTH := 0.38
+const SNAG_YAW := 65.0
+const SNAG_DISTANCE := 15.0
 const BITE_WINDOW := 1.45
 const SAFE_LOW := 0.27
 const SAFE_HIGH := 0.76
@@ -64,9 +68,11 @@ var best := 0.0
 var record := false
 var result := ""
 var rng := RandomNumberGenerator.new()
+var measure_depth: Callable
 
 
-func _init() -> void:
+func _init(depth_at := Callable()) -> void:
+	measure_depth = depth_at
 	rng.randomize()
 
 
@@ -81,10 +87,29 @@ func reach(angle: float) -> float:
 		_: return 24.0
 
 
-func attraction(fish: int, angle: float, lure: int, sky: int) -> float:
+func near_snags(angle: float, meters: float) -> bool:
+	var offset := Vector2.UP.rotated(deg_to_rad(angle - SNAG_YAW)) * meters
+	return offset.distance_to(Vector2.UP * SNAG_DISTANCE) < 3.35
+
+
+func shallow(angle: float, meters: float) -> bool:
+	return meters <= GRAVEL_APRON or (measure_depth.is_valid() and measure_depth.call(angle, meters) < MIN_DEPTH)
+
+
+func location_name() -> String:
+	var aiming := state in [State.READY, State.LOAD]
+	var angle := yaw if aiming else line_yaw()
+	var meters := aim_distance() if aiming else distance
+	if near_snags(angle, meters): return "Mossy stumps"
+	if shallow(angle, meters): return "Shallows"
+	return HABITATS[habitat(angle)]
+
+
+func attraction(fish: int, angle: float, lure: int, sky: int, meters := 0.0) -> float:
 	var profile: Dictionary = SPECIES[fish]
 	var factor := 1.0
-	if habitat(angle) == profile.cover:
+	var cover := Cover.TIMBER if near_snags(angle, meters) else habitat(angle)
+	if cover == profile.cover:
 		factor *= 4.0
 	if lure == profile.bait:
 		factor *= 3.5
@@ -110,7 +135,7 @@ func jump_time() -> float:
 func drift(delta: float) -> void:
 	# The river sweeps the lure past the point and slackens in the lake.
 	var point := Vector2.UP.rotated(deg_to_rad(lure_yaw)) * distance
-	var flow := 1.0 - smoothstep(-3.0, 7.0, point.x)
+	var flow := (1.0 - smoothstep(-3.0, 7.0, point.x)) * (1.0 - smoothstep(25.0, 42.0, lure_yaw))
 	if flow > 0:
 		point += Vector2(0.68, -0.21) * flow * delta
 		lure_yaw = rad_to_deg(Vector2.UP.angle_to(point))
@@ -172,7 +197,7 @@ func action(down: bool) -> void:
 func choose_fish() -> void:
 	var weights := PackedFloat32Array()
 	for i in SPECIES.size():
-		weights.append(attraction(i, lure_yaw, bait, weather))
+		weights.append(attraction(i, lure_yaw, bait, weather, distance))
 	species = rng.rand_weighted(weights)
 	var profile: Dictionary = SPECIES[species]
 	length_cm = rng.randi_range(profile.cm.x, profile.cm.y)
@@ -202,18 +227,23 @@ func update(delta: float, steer: float) -> void:
 			if age >= CAST_TIME[cast_style]:
 				interest = 0.0
 				bite_after = rng.randf_range(3.0, 5.2)
-				if bait == habitat(cast_yaw):
+				if near_snags(cast_yaw, distance):
+					bite_after *= 0.65
+				elif bait == habitat(cast_yaw):
 					bite_after *= 0.72
 				if bait == PREFERRED_BAIT[weather]:
 					bite_after *= 0.78
 				enter(State.DRIFT)
 		State.DRIFT:
 			drift(delta)
-			interest += delta * (1.6 if held and bait != 0 else 1.0)
 			if distance <= LANDING_DISTANCE:
 				enter(State.READY)
-			elif interest >= bite_after:
-				choose_fish()
+			elif shallow(lure_yaw, distance):
+				interest = 0.0
+			else:
+				interest += delta * (1.6 if held and bait != 0 else 1.0)
+				if interest >= bite_after:
+					choose_fish()
 		State.BITE:
 			yaw = lerpf(yaw, lure_yaw, 1.0 - exp(-7.0 * delta))
 			if age > BITE_WINDOW:

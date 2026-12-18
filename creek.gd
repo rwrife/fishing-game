@@ -3,9 +3,13 @@ extends Node3D
 const Geo := preload("res://geometry.gd")
 const Bank := preload("res://bank.gd")
 const Peninsula := preload("res://peninsula.gd")
+const Fishing := preload("res://fishing.gd")
+const Minnows := preload("res://minnows.gd")
 const RAIN_COUNT := 520
 
 var bank := Bank.new()
+var minnows := Minnows.new()
+var moss := ShaderMaterial.new()
 var lake := ShaderMaterial.new()
 var sky := ShaderMaterial.new()
 var reflection := SubViewport.new()
@@ -33,6 +37,22 @@ func _ready() -> void:
 	environment.tonemap_white = 2.7
 	add_child(bank)
 	add_child(Peninsula.new())
+	add_child(minnows)
+	var timber := preload("res://art/snags.glb").instantiate()
+	add_child(timber)
+	timber.rotation.y = -deg_to_rad(Fishing.SNAG_YAW)
+	timber.position = Geo.polar(deg_to_rad(Fishing.SNAG_YAW), Fishing.SNAG_DISTANCE)
+	var bark := ShaderMaterial.new()
+	bark.shader = preload("res://snags.gdshader")
+	bark.set_shader_parameter("bark", preload("res://art/bark_willow.webp"))
+	bark.set_shader_parameter("bark_normal", preload("res://art/bark_willow_normal.webp"))
+	bark.set_shader_parameter("noise_map", preload("res://art/surface.png"))
+	timber.get_node("Snags").material_override = bark
+	timber.get_node("Snags").layers = Bank.REFLECTED
+	moss.shader = preload("res://moss.gdshader")
+	moss.set_shader_parameter("noise_map", preload("res://art/surface.png"))
+	timber.get_node("Moss").material_override = moss
+	timber.get_node("Moss").layers = Bank.REFLECTED
 	reflection.size = Vector2i(640, 360)
 	reflection.world_3d = get_world_3d()
 	reflection.handle_input_locally = false
@@ -51,6 +71,10 @@ func _ready() -> void:
 	motes(rain, RAIN_COUNT, Color(0.62, 0.73, 0.82, 0.48))
 	bobber = Geo.surface(self, SphereMesh.new(), Geo.metal(Color("fc5729")))
 	bobber.scale = Vector3(0.055, 0.095, 0.055)
+
+
+func water_depth(angle: float, meters: float) -> float:
+	return -bank.ground_point(angle, meters - bank.shore(angle)).y
 
 
 func motes(node: MultiMeshInstance3D, count: int, color: Color) -> void:
@@ -72,6 +96,8 @@ func motes(node: MultiMeshInstance3D, count: int, color: Color) -> void:
 func animate(river, point: Vector3, hit: Vector3) -> void:
 	var clock: float = river.clock
 	var time: float = river.splash_time
+	minnows.animate(clock, hit, time)
+	moss.set_shader_parameter("clock", clock)
 	var weather: Vector3 = river.weather
 	var camera: Camera3D = river.camera
 	var window := get_viewport().get_visible_rect().size

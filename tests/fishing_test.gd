@@ -24,7 +24,7 @@ func hook(angle: float, bait: int, sky: int) -> Fishing:
 	for i in 510:
 		game.update(DT, 0.12)
 		if game.state == S.BITE: break
-	check(game.state == S.BITE and game.cast_yaw == angle, "The lure must stay on the chosen heading as the camera pans")
+	check(game.state == S.BITE and game.cast_yaw == angle, "Panning must not alter the original cast heading")
 	game.action(true)
 	check(game.state == S.FIGHT and game.fish_yaw == game.lure_yaw, "Strike must hook at the drifting lure")
 	return game
@@ -68,9 +68,28 @@ func check_sizes() -> void:
 		check(sizes[name].size() > 1, "Expected variable lengths for " + name)
 
 
+func check_shallows() -> void:
+	var game := Fishing.new(func(_angle: float, meters: float) -> float: return 0.18 if meters > 18 else 1.2)
+	game.cast_yaw = 90
+	game.bite_after = 0.1
+	for meters in [3.6, 20.0]:
+		game.distance = meters
+		game.interest = game.bite_after
+		game.enter(S.DRIFT)
+		for i in 180: game.update(DT, 0)
+		check(game.state == S.DRIFT and game.interest == 0, "Neither the gravel apron nor a distant shoal can produce a strike")
+	game.action(true)
+	for i in 60:
+		game.update(DT, 0)
+		if game.state == S.BITE: break
+	check(game.state == S.BITE and game.distance <= 18, "A lure retrieved into deep water should attract fish again")
+	check(game.attraction(6, 65, 1, 0, 15) > game.attraction(6, 65, 1, 0, 22), "Crappie should prefer submerged timber over open lake")
+
+
 func _initialize() -> void:
 	check_current()
 	check_sizes()
+	check_shallows()
 	var game := Fishing.new()
 	check(game.attraction(0, -60, 0, 0) > game.attraction(0, -60, 2, 0), "Lure preference")
 	check(game.attraction(2, 70, 2, 2) > game.attraction(2, 70, 2, 0), "Weather preference")

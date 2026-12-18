@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://blm3hlbssooxy"
-path="res://.godot/imported/bass.glb-58e1b1d18634bf6b1f70d817b7dd15bf.scn"
+uid="uid://b3x11gwxqopxt"
+path="res://.godot/imported/snags.glb-a1b656f2166767bf71939a50a0cc95d5.scn"
 
 [deps]
 
-source_file="res://art/bass.glb"
-dest_files=["res://.godot/imported/bass.glb-58e1b1d18634bf6b1f70d817b7dd15bf.scn"]
+source_file="res://art/snags.glb"
+dest_files=["res://.godot/imported/snags.glb-a1b656f2166767bf71939a50a0cc95d5.scn"]
 
 [params]
 

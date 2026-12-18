@@ -187,7 +187,7 @@ func draw_game() -> void:
 	text("%02d  FISH     %05d  PTS" % [game.landed, game.score], 1193, 74, 30, Color.WHITE, BOLD, HORIZONTAL_ALIGNMENT_RIGHT)
 	draw_set_transform(-position)
 	tab(WEATHER, INK)
-	text(Fishing.HABITATS[game.habitat(game.yaw)].to_upper(), 62, 63, 36, Color.WHITE, DISPLAY)
+	text(game.location_name().to_upper(), 62, 63, 36, Color.WHITE, DISPLAY)
 	text(Fishing.SKIES[game.weather] + ("   +" if river.mobile else "    [W]"), 63, 94, 25 if river.mobile else 21, LIME)
 	draw_set_transform(Vector2.ZERO)
 	if state in [S.READY, S.LOAD]:
@@ -210,7 +210,7 @@ func draw_game() -> void:
 		var side := signf(offset)
 		if absf(offset) > 690 + margin:
 			text("<  LURE" if side < 0 else "LURE  >", 45 - margin if side < 0 else 1250 + margin, 303, 34, LIME, DISPLAY)
-		prompt("%.1f m    /    %s" % [game.distance, "RETRIEVING" if game.held else "WAIT OR HOLD TO RETRIEVE"])
+		prompt(drift_prompt())
 	elif state == S.BITE:
 		tab(Rect2(489, 139, 462, 92), LIME)
 		center("STRIKE!   TAP NOW", 203, 55, DARK, DISPLAY)
@@ -230,6 +230,12 @@ func draw_game() -> void:
 	if river.mobile and state in [S.READY, S.LOAD, S.DRIFT, S.BITE, S.FIGHT]:
 		draw_action(action_center())
 		if state == S.FIGHT: text("<    SWIPE    >", 91 - margin, 622, 32, Color.WHITE, BOLD)
+
+
+func drift_prompt() -> String:
+	if game.shallow(game.lure_yaw, game.distance): return "TOO SHALLOW    /    REEL IN"
+	if game.held: return "%.1f m    /    RETRIEVING" % game.distance
+	return "%.1f m    /    %s" % [game.distance, "WAIT OR REEL" if narrow else "WAIT OR HOLD TO RETRIEVE"]
 
 
 func draw_action(pos: Vector2) -> void:
@@ -345,7 +351,7 @@ func draw_portrait() -> void:
 			text("RELEASE  &  CAST AGAIN", mid, h - 96, 44, DARK, DISPLAY, HORIZONTAL_ALIGNMENT_CENTER)
 			return
 		tab(WEATHER, INK)
-		text(Fishing.HABITATS[game.habitat(game.yaw)].to_upper(), 54, 62, 35, Color.WHITE, DISPLAY)
+		text(game.location_name().to_upper(), 54, 62, 35, Color.WHITE, DISPLAY)
 		text(Fishing.SKIES[game.weather] + "  +", 54, 94, 25, LIME)
 		draw_circle(Vector2(w - 60, 70), 35, INK)
 		for side in [-1, 1]: draw_rect(Rect2(w - 64 + side * 8, 57, 7, 26), Color.WHITE)
@@ -375,7 +381,7 @@ func draw_portrait() -> void:
 			draw_rect(Rect2(bar.position + Vector2.RIGHT * bar.size.x * start, Vector2(bar.size.x * (end - start), 24)), LIME)
 			draw_rect(Rect2(61 + bar.size.x * (game.tension if fight else game.power), h - 345, 10, 38), Color.WHITE)
 		elif game.state in [S.DRIFT, S.BITE, S.LOST]:
-			var label := "%.1f m    /    WAIT OR REEL" % game.distance
+			var label := drift_prompt()
 			if game.state == S.BITE: label = "STRIKE!   TAP NOW"
 			if game.state == S.LOST: label = game.result.to_upper()
 			tab(Rect2(29, h - 384, w - 58, 91), LIME if game.state == S.BITE else INK)

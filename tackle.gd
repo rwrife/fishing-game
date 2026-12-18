@@ -2,6 +2,7 @@ extends Node3D
 
 const Geo := preload("res://geometry.gd")
 const Lure := preload("res://lure.gd")
+const Fish := preload("res://fish.gd")
 const Fishing := preload("res://fishing.gd")
 const S := Fishing.State
 const LURES := [preload("res://art/jig.svg"), preload("res://art/minnow.svg"), preload("res://art/spinner.svg")]
@@ -30,8 +31,7 @@ var grip: Node3D = preload("res://art/grasp.glb").instantiate()
 var hand: Node3D = preload("res://art/wind.glb").instantiate()
 var pinch: Node3D = preload("res://art/pinch.glb").instantiate()
 var support: Node3D = preload("res://art/support.glb").instantiate()
-var fish: Node3D = preload("res://art/bass.glb").instantiate()
-var skin: Array[ShaderMaterial] = []
+var fish := Fish.new()
 var carbon := ShaderMaterial.new()
 @onready var right: Skeleton3D = grip.get_node("Skeleton3D")
 @onready var left: Skeleton3D = hand.get_node("Skeleton3D")
@@ -56,16 +56,6 @@ func _ready() -> void:
 		mesh.material_override = angler
 		mesh.lod_bias = 8.0
 	add_child(fish)
-	for part: MeshInstance3D in fish.get_children():
-		var mat := ShaderMaterial.new()
-		mat.shader = preload("res://scales.gdshader")
-		mat.set_shader_parameter("skin", part.name == &"scales")
-		mat.set_shader_parameter("eye", part.name == &"eye")
-		mat.set_shader_parameter("membrane", part.name == &"fins")
-		mat.set_shader_parameter("scales", preload("res://art/scales.webp"))
-		mat.set_shader_parameter("bump", preload("res://art/scales_normal.webp"))
-		part.material_override = mat
-		skin.append(mat)
 	for i in LURES.size():
 		var lure := Lure.new(i)
 		rig.add_child(lure)
@@ -101,17 +91,17 @@ func animate(river, dt: float, winding: bool) -> void:
 	var t := game.age
 	var state := game.state
 	var tint := Vector3(river.tint.r, river.tint.g, river.tint.b)
-	for mat in skin:
-		mat.set_shader_parameter("clock", clock)
-		mat.set_shader_parameter("species", game.species)
-		mat.set_shader_parameter("resting", state == S.SHOW)
 	carbon.set_shader_parameter("tint", tint)
 	carbon.set_shader_parameter("clock", clock)
 	var presenting := state == S.SHOW or (state == S.LAND and t >= 1.34)
 	rig.visible = state != S.SHOW and (state != S.LAND or t < 1.47)
 	pinch.visible = presenting
 	support.visible = presenting
-	fish.visible = presenting
+	fish.visible = state in [S.FIGHT, S.LAND, S.SHOW]
+	if state == S.BITE or fish.visible:
+		fish.set_species(game.species)
+	if fish.visible:
+		fish.animate(clock, presenting)
 	if presenting:
 		present(t + 0.31 if state == S.SHOW else t - 1.34)
 	if not rig.visible: return
@@ -125,7 +115,7 @@ func animate(river, dt: float, winding: bool) -> void:
 	var phase: float = t / Fishing.CAST_TIME[style] if state == S.CAST else 0.0
 	var flick := 0.0
 	if winding:
-		crank += dt * (11.0 - game.tension * 2.0)
+		crank -= dt * (11.0 - game.tension * 2.0)
 		wrist += Vector2(9 * sin(crank), 6 * cos(crank))
 	reach = move_toward(reach, 1.0 if winding else 0.0, dt * 4.8)
 	windup = move_toward(windup, 1.0 if state == S.LOAD else 0.0, dt * 6.0)
@@ -143,7 +133,7 @@ func animate(river, dt: float, winding: bool) -> void:
 			scale_to = lerpf(scale_to, 0.94, flick)
 		S.DRIFT, S.BITE:
 			wrist += Vector2(-40, -15)
-			target += Vector2(clampf(game.cast_yaw - game.yaw, -23, 23) * 5, 37 + sin(4.2 * clock) * 11)
+			target += Vector2(clampf(game.lure_yaw - game.yaw, -23, 23) * 5, 37 + sin(4.2 * clock) * 11)
 			scale_to = 1.06
 			if state == S.BITE:
 				target += Vector2(42, 73 + 37 * sin(31 * t))
@@ -194,14 +184,18 @@ func animate_bait(end: Vector3, water: Vector3, phase: float, burst: float) -> V
 		contact.x += sin(flight * PI) * [0.32, -0.18, -0.71][game.cast_style]
 	elif state in [S.DRIFT, S.BITE, S.FIGHT]:
 		contact = water
-		if state == S.FIGHT and game.run > 0 and burst < 0.44:
-			var p := burst / 0.44
-			var jump := sin(p * PI)
-			contact.y += jump * game.length_cm * 0.0065
-			contact.x += 0.068 * jump * game.surge_side
-			fish.visible = true
-			var roll := -1.05 + sin(t * 12) * 0.33 + 0.51 * p
-			place(fish, contact, Vector3.RIGHT, roll, game.length_cm * 0.01, 0.36 * sin(t * 6))
+		if state == S.FIGHT:
+			var duration := game.jump_time()
+			var altitude := -0.19 + 0.044 * sin(clock * 5.8)
+			var tilt := -0.18
+			if game.run > 0 and burst < duration:
+				altitude = 4.905 * burst * (duration - burst)
+				tilt = lerpf(-1.04, 0.31, burst / duration) + 0.13 * sin(t * 17)
+			elif game.run > 0:
+				altitude *= smoothstep(duration, duration + 0.18, burst)
+			contact += global_basis.inverse() * Vector3.UP * altitude
+			var turn := -PI * 0.5 + 1.12 * game.surge_side * smoothstep(0.0, 0.34, game.run)
+			place(fish, contact, Vector3.RIGHT, tilt * game.surge_side, game.length_cm * 0.01, turn + 0.24 * sin(t * 7))
 	elif state == S.LAND and not pinch.visible:
 		var lift := smoothstep(0, 0.86, t)
 		var landing := Vector2(427 + sin(t * 5.8) * 84, 207 + cos(t * 8.0) * 48)
@@ -210,7 +204,6 @@ func animate_bait(end: Vector3, water: Vector3, phase: float, burst: float) -> V
 		landing.x = lerpf(720, landing.x, framing)
 		landing.y += smoothstep(1.03, 1.5, t) * 750
 		contact = water.lerp(Geo.ray(landing, 0.74), lift)
-		fish.visible = true
 	for i in lures.size():
 		lures[i].visible = i == game.bait and show_lure
 		if lures[i].visible:
@@ -296,5 +289,5 @@ func present(t: float) -> void:
 	var size := game.length_cm * 0.01
 	var depth := (0.29 + 0.79 * size) / minf(1.0, framing * 1.59)
 	place(fish, Geo.ray(center, depth), Vector3(0.5, 0, 0), angle, size, 0.16 * sin(clock * 1.64))
-	place(pinch, fish.transform * Vector3(0.97, -0.017, 0), Vector3.ZERO, -angle * 0.28, 1, 0.04)
-	place(support, fish.transform * Vector3(0.4, -0.087, 0), Vector3.ZERO, angle, 1, -0.14)
+	place(pinch, fish.transform * fish.lip_anchor(), Vector3.ZERO, -angle * 0.28, 1, 0.04)
+	place(support, fish.transform * fish.belly_anchor(), Vector3.ZERO, angle, 1, -0.14)

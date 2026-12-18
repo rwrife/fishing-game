@@ -9,10 +9,10 @@ const Creek := preload("res://creek.gd")
 const Splash := preload("res://splash.gd")
 const SKIES := [Vector3.ZERO, Vector3.RIGHT, Vector3.UP, Vector3.BACK]
 
-var game := Fishing.new()
+var creek := Creek.new()
+var game := Fishing.new(creek.water_depth)
 var sounds := Sounds.new()
 var tackle := Tackle.new()
-var creek := Creek.new()
 var title := true
 var paused := false
 var guide := false
@@ -70,7 +70,7 @@ func start() -> void:
 	look_finger = -1
 	action_finger = -1
 	var heading := game.yaw
-	game = Fishing.new()
+	game = Fishing.new(creek.water_depth)
 	game.event.connect(on_event)
 	game.yaw = heading
 	sounds.play("click")
@@ -206,7 +206,9 @@ func on_event(key: String) -> void:
 		"bite":
 			splash(0.68)
 			sounds.play("bite")
-		"fight": splash(0.74)
+		"fight":
+			splash(0.74)
+			touch_side = 0
 		"run":
 			splash(0.56 + game.length_cm * 0.009, run_spray())
 			last_burst = 0
@@ -239,6 +241,8 @@ func demo() -> void:
 			if game.age > 0.8: game.action(true)
 		S.LOAD:
 			if game.age > 0.54: game.action(false)
+		S.DRIFT:
+			if game.shallow(game.lure_yaw, game.distance): game.action(true)
 		S.BITE:
 			if game.age > 0.47: game.action(true)
 		S.FIGHT:
@@ -273,6 +277,7 @@ func _process(delta: float) -> void:
 		splash(0.64 + game.length_cm * 0.013, run_spray())
 	weather = weather.lerp(SKIES[game.weather], 1.0 - exp(-dt * 1.4))
 	tint = Color.WHITE.lerp(Color("9cadc5"), weather.y).lerp(Color("ffd298"), weather.z).lerp(Color("dbe6ee"), weather.x * 0.55)
+	$Sun.light_color = tint
 	var winding := game.held and game.state in [S.FIGHT, S.DRIFT]
 	sounds.mix_loops(winding, weather.y, game.tension if game.state == S.FIGHT else 0.0)
 	update_camera(dt)
@@ -314,7 +319,6 @@ func update_camera(dt: float) -> void:
 	camera.rotation = Vector3(Geo.PITCH - pitch * 0.0019 - lean.x, -yaw, -roll - lean.z)
 	camera.position.y = Geo.HEIGHT + sin(clock * 1.7) * 0.004
 	camera.fov = 52.0 / zoom
-	$Sun.light_color = tint
 
 
 func project(angle: float, meters: float) -> Vector2:
