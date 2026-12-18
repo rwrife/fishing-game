@@ -5,11 +5,21 @@ enum Cover { TIMBER, RIFFLE, POOL }
 enum Weather { FAIR, MIST, RAIN, SUNSET }
 
 const BAITS := ["Craw jig", "Silver minnow", "Firetail spinner"]
-const HABITATS := ["Fallen timber", "Rocky shallows", "Open pool"]
+const HABITATS := ["River timber", "Current seam", "Open lake"]
 const SKIES := ["Clear", "Morning mist", "Rain", "Golden hour"]
-const SPECIES := ["Largemouth bass", "Smallmouth bass", "Spotted bass"]
-const PREFERRED := [0, 1, 2, 0]
+const SPECIES := [
+	{ "name": "Largemouth bass", "cm": Vector2i(23, 56), "condition": 1.55, "cover": Cover.TIMBER, "bait": 0, "skies": [Weather.FAIR, Weather.SUNSET] },
+	{ "name": "Smallmouth bass", "cm": Vector2i(21, 49), "condition": 1.51, "cover": Cover.RIFFLE, "bait": 1, "skies": [Weather.MIST] },
+	{ "name": "Spotted bass", "cm": Vector2i(20, 44), "condition": 1.47, "cover": Cover.POOL, "bait": 2, "skies": [Weather.RAIN] },
+	{ "name": "Yellow perch", "cm": Vector2i(16, 36), "condition": 1.19, "cover": Cover.POOL, "bait": 1, "skies": [Weather.FAIR] },
+	{ "name": "Bluegill", "cm": Vector2i(14, 29), "condition": 2.09, "cover": Cover.TIMBER, "bait": 2, "skies": [Weather.FAIR] },
+	{ "name": "Rainbow trout", "cm": Vector2i(25, 61), "condition": 1.14, "cover": Cover.RIFFLE, "bait": 2, "skies": [Weather.MIST, Weather.RAIN] },
+	{ "name": "Black crappie", "cm": Vector2i(18, 39), "condition": 1.69, "cover": Cover.TIMBER, "bait": 1, "skies": [Weather.SUNSET] },
+]
+const PREFERRED_BAIT := [0, 1, 2, 0]
 const CAST_TIME := [0.76, 0.91, 0.63]
+const MIN_CAST := 3.4
+const LANDING_DISTANCE := 2.85
 const BITE_WINDOW := 1.45
 const SAFE_LOW := 0.27
 const SAFE_HIGH := 0.76
@@ -27,6 +37,7 @@ var weather_time := 0.0
 var held := false
 var power := 0.0
 var cast_yaw := 0.0
+var lure_yaw := 0.0
 var cast_style := 0
 var landing_style := 0
 var distance := 0.0
@@ -71,14 +82,41 @@ func reach(angle: float) -> float:
 
 
 func attraction(fish: int, angle: float, lure: int, sky: int) -> float:
+	var profile: Dictionary = SPECIES[fish]
 	var factor := 1.0
-	if habitat(angle) == fish:
+	if habitat(angle) == profile.cover:
 		factor *= 4.0
-	if lure == fish:
+	if lure == profile.bait:
 		factor *= 3.5
-	if PREFERRED[sky] == fish:
+	if sky in profile.skies:
 		factor *= 2.3
 	return factor
+
+
+func aim_distance() -> float:
+	return lerpf(MIN_CAST, reach(yaw), power if state == State.LOAD else 0.38)
+
+
+func line_yaw() -> float:
+	if state in [State.FIGHT, State.LAND]: return fish_yaw
+	if state in [State.DRIFT, State.BITE]: return lure_yaw
+	return cast_yaw
+
+
+func jump_time() -> float:
+	return 0.22 + 0.005 * length_cm
+
+
+func drift(delta: float) -> void:
+	# The river sweeps the lure past the point and slackens in the lake.
+	var point := Vector2.UP.rotated(deg_to_rad(lure_yaw)) * distance
+	var flow := 1.0 - smoothstep(-3.0, 7.0, point.x)
+	if flow > 0:
+		point += Vector2(0.68, -0.21) * flow * delta
+		lure_yaw = rad_to_deg(Vector2.UP.angle_to(point))
+		distance = clampf(point.length(), minf(distance, MIN_CAST), reach(lure_yaw))
+	if held:
+		distance -= delta * 2.75
 
 
 func select_bait(index: int) -> void:
@@ -96,6 +134,8 @@ func change_weather() -> void:
 func enter(next: State) -> void:
 	state = next
 	age = 0.0
+	if next == State.DRIFT:
+		lure_yaw = cast_yaw
 	event.emit(State.keys()[next].to_lower())
 
 
@@ -106,7 +146,7 @@ func action(down: bool) -> void:
 	if not down:
 		if state == State.LOAD:
 			cast_yaw = yaw
-			cast_distance = lerpf(3.0, reach(yaw), power)
+			cast_distance = aim_distance()
 			distance = cast_distance
 			enter(State.CAST)
 		return
@@ -116,7 +156,7 @@ func action(down: bool) -> void:
 			cast_style = (cast_style + rng.randi_range(1, 2)) % 3
 			enter(State.LOAD)
 		State.BITE:
-			fish_yaw = cast_yaw
+			fish_yaw = lure_yaw
 			tension = 0.4
 			danger = 0.0
 			run = 0.0
@@ -132,10 +172,12 @@ func action(down: bool) -> void:
 func choose_fish() -> void:
 	var weights := PackedFloat32Array()
 	for i in SPECIES.size():
-		weights.append(attraction(i, cast_yaw, bait, weather))
+		weights.append(attraction(i, lure_yaw, bait, weather))
 	species = rng.rand_weighted(weights)
-	length_cm = rng.randi_range(19, [47, 43, 39][species])
-	weight = snappedf(pow(length_cm / 39.0, 3) * rng.randf_range(0.89, 1.14), 0.01)
+	var profile: Dictionary = SPECIES[species]
+	length_cm = rng.randi_range(profile.cm.x, profile.cm.y)
+	# Fulton's condition factor: K = 100 * grams / centimetres cubed.
+	weight = snappedf(profile.condition * pow(length_cm, 3) * rng.randf_range(0.89, 1.14) / 100000.0, 0.01)
 	landing_style = 0 if length_cm >= 32 else 1
 	enter(State.BITE)
 
@@ -162,19 +204,18 @@ func update(delta: float, steer: float) -> void:
 				bite_after = rng.randf_range(3.0, 5.2)
 				if bait == habitat(cast_yaw):
 					bite_after *= 0.72
-				if bait == PREFERRED[weather]:
+				if bait == PREFERRED_BAIT[weather]:
 					bite_after *= 0.78
 				enter(State.DRIFT)
 		State.DRIFT:
-			if held:
-				distance -= delta * 2.75
+			drift(delta)
 			interest += delta * (1.6 if held and bait != 0 else 1.0)
-			if distance <= 1.6:
+			if distance <= LANDING_DISTANCE:
 				enter(State.READY)
 			elif interest >= bite_after:
 				choose_fish()
 		State.BITE:
-			yaw = lerpf(yaw, cast_yaw, 1.0 - exp(-7.0 * delta))
+			yaw = lerpf(yaw, lure_yaw, 1.0 - exp(-7.0 * delta))
 			if age > BITE_WINDOW:
 				lose("Missed strike")
 		State.FIGHT:
@@ -205,12 +246,14 @@ func fight(delta: float, steer: float) -> void:
 	run = maxf(0.0, run - delta)
 	countering = run > 0 and steer * surge_side < -0.2
 	var pull := 0.29 + 0.026 * weight
+	var heading := fish_yaw
 	if run > 0:
 		pull += 0.13 if countering else 0.52
-		fish_yaw += delta * surge_side * (3.0 if countering else 12.0)
+		heading += delta * surge_side * (3.0 if countering else 12.0)
 	else:
-		fish_yaw = move_toward(fish_yaw, cast_yaw + sin(age * 2.7) * 6.0, delta * 9.0)
-	fish_yaw = clampf(fish_yaw, -MAX_YAW, MAX_YAW)
+		heading = move_toward(fish_yaw, lure_yaw + sin(age * 2.7) * 6.0, delta * 9.0)
+	if distance <= reach(heading):
+		fish_yaw = clampf(heading, -MAX_YAW, MAX_YAW)
 	yaw = lerpf(yaw, fish_yaw, 1.0 - exp(-2.6 * delta))
 	tension = clampf(tension + delta * (pull - (0.02 if held else 0.72)), 0.0, 1.0)
 	if tension <= 0.01 or tension >= 0.99:
@@ -226,6 +269,7 @@ func fight(delta: float, steer: float) -> void:
 	if held:
 		distance -= delta * (3.9 if controlled else 1.15) / (1.0 + weight * 0.16)
 	if run > 0 and not countering:
-		distance += delta * 0.96
-	if distance <= 1.25:
+		distance = minf(reach(fish_yaw), distance + delta * 0.96)
+	if distance <= LANDING_DISTANCE:
+		distance = LANDING_DISTANCE
 		enter(State.LAND)

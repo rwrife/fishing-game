@@ -1,12 +1,8 @@
 # River Strike
 
-Fish Cedar Creek from the bow of a stationary bass boat. Turn through 180 degrees, cast under fallen timber or across open water, and fight the fish without snapping the line. The title screen runs a live fishing demo; **Start Fishing** hands you the rod.
+Fish from a gravel point where Cedar Creek meets the lake. Turn left for river timber, cast straight ahead into the current seam, or turn right for open lake water. The title screen runs a live fishing demo; **Start Fishing** hands you the rod.
 
-[Reference video](media/reference.mp4) · [Full Godot gameplay](media/gameplay.mp4) · [Side-by-side video](media/comparison.mp4)
-
-![Reference footage on the left and the rendered game on the right, from cast to catch](media/comparison.webp)
-
-The creek, boat, tackle, hands and fish are rendered in 3D. The reference footage is for comparison only. Godot ignores the `media` directory.
+Cast a little upstream in the river: the current carries your lure past cover, then slows as it reaches the lake. The cast limit varies from 8 m near the timber to 14 m at the seam and 24 m on the lake. Watch the line and the ripples to follow your lure.
 
 ## Play
 
@@ -38,17 +34,21 @@ Press **F** for fullscreen or **H** to hide the HUD.
 
 When **Strike** flashes, press again to set the hook. Reel in short bursts to keep tension in the green. Ease off before the line snaps, but don't let it go slack. Steer against a run to keep the fish from taking line. Heavier fish, time in the green and consecutive catches increase your score.
 
-| Target | Lure | Cover | Conditions |
-| --- | --- | --- | --- |
-| Largemouth bass | Craw jig | Fallen timber | Clear or golden hour |
-| Smallmouth bass | Silver minnow | Rocky shallows | Morning mist |
-| Spotted bass | Firetail spinner | Open pool | Rain |
+| Target | Length | Lure | Cover | Conditions |
+| --- | --- | --- | --- | --- |
+| Largemouth bass | 23–56 cm | Craw jig | River timber | Clear or golden hour |
+| Smallmouth bass | 21–49 cm | Silver minnow | Current seam | Morning mist |
+| Spotted bass | 20–44 cm | Firetail spinner | Open lake | Rain |
+| Yellow perch | 16–36 cm | Silver minnow | Open lake | Clear |
+| Bluegill | 14–29 cm | Firetail spinner | River timber | Clear |
+| Rainbow trout | 25–61 cm | Firetail spinner | Current seam | Morning mist or rain |
+| Black crappie | 18–39 cm | Silver minnow | River timber | Golden hour |
 
 These combinations improve the odds but don't guarantee a bite. Weather also cycles between casts.
 
 ## Development
 
-`river.tscn` is the entry point. `fishing.gd` runs the simulation, `river.gd` handles input and the demo, and `tackle.gd` drives the rod, reel and skinned hands. The four editable arm rigs in `art/` are `grasp.glb` (rod), `wind.glb` (crank), `pinch.glb` (lip) and `support.glb` (belly). Each uses the same finger segment lengths and shares the `angler` textures. Hand contact and wrist transitions are still a work in progress.
+`river.tscn` is the entry point. `fishing.gd` runs the simulation, `river.gd` handles input and the demo, and `tackle.gd` drives the rod, reel and skinned hands. The four arm poses in `art/` are `grasp.glb` (rod), `wind.glb` (crank), `pinch.glb` (lip) and `support.glb` (belly). `fish.gd` animates the species rigs in `art/fish/`. `creek.gdshader` renders the water surface; `splash.gdshader` handles the airborne spray. The reference footage in `media/` is not part of the game.
 
 After importing, run:
 

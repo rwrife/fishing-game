@@ -7,7 +7,7 @@
 script = ExtResource("1")
 
 [node name="Eyes" type="Camera3D" parent="."]
-position = Vector3(0, 1.6, 0)
+position = Vector3(0, 1.88, 0)
 near = 0.025
 far = 248.0
 fov = 52.0

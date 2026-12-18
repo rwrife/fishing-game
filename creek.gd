@@ -3,7 +3,6 @@ extends Node3D
 const Geo := preload("res://geometry.gd")
 const Bank := preload("res://bank.gd")
 const RAIN_COUNT := 520
-const DROPS := 130
 
 var bank := Bank.new()
 var lake := ShaderMaterial.new()
@@ -11,7 +10,6 @@ var sky := ShaderMaterial.new()
 var reflection := SubViewport.new()
 var mirror := Camera3D.new()
 var rain := MultiMeshInstance3D.new()
-var drops := MultiMeshInstance3D.new()
 var bobber: MeshInstance3D
 var environment := Environment.new()
 
@@ -52,7 +50,6 @@ func _ready() -> void:
 	plane.size = Vector2(290, 290)
 	Geo.surface(self, plane, lake).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	motes(rain, RAIN_COUNT, Color(0.62, 0.73, 0.82, 0.48))
-	motes(drops, DROPS, Color(0.87, 0.96, 1.0, 0.83))
 	bobber = Geo.surface(self, SphereMesh.new(), Geo.metal(Color("fc5729")))
 	bobber.scale = Vector3(0.055, 0.095, 0.055)
 
@@ -95,10 +92,9 @@ func animate(river, point: Vector3, hit: Vector3) -> void:
 	bank.foliage.set_shader_parameter("wind", weather.y + weather.x * 0.19)
 	var active: bool = river.game.state in [river.S.BITE, river.S.DRIFT, river.S.FIGHT]
 	var fighting: bool = river.game.state == river.S.FIGHT
-	if fighting and river.game.run > 0:
-		hit = point.lerp(hit, smoothstep(0.22, 0.74, time))
 	lake.set_shader_parameter("clock", clock)
 	lake.set_shader_parameter("strike", Vector2(hit.x, hit.z))
+	lake.set_shader_parameter("splash_power", river.splash_power)
 	lake.set_shader_parameter("bait", Vector2(point.x, point.z))
 	lake.set_shader_parameter("impact", time)
 	lake.set_shader_parameter("disturbance", 1.0 if fighting else (0.24 if active else 0.0))
@@ -112,13 +108,3 @@ func animate(river, point: Vector3, hit: Vector3) -> void:
 			p.x += 0.11 * p.y
 			var axis := Basis(Vector3.BACK, -0.11).scaled_local(Vector3(0.007, 0.084, 0.007))
 			rain.multimesh.set_instance_transform(i, Transform3D(axis, p))
-	drops.visible = time < 0.74
-	if drops.visible:
-		var power: float = river.splash_power
-		for i in DROPS:
-			var velocity := Geo.polar(i * 2.4, 0.25 + fposmod(i * 0.76, 1.56), 1.14 + fposmod(i * 0.37, 1.62))
-			var age := maxf(0, time - 0.105 * sin(i * 0.6) * sin(i * 0.6))
-			var p := hit + velocity * age * power - Vector3.UP * 5 * age * age
-			var radius := (0.005 + (i % 9) * 0.0022) * clampf(hit.length() * 0.36, 0.67, 1.82)
-			var axis := Basis.IDENTITY.scaled(Vector3(radius, radius * 1.45, radius))
-			drops.multimesh.set_instance_transform(i, Transform3D(axis, p))

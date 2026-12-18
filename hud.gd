@@ -19,7 +19,7 @@ const PAUSE := Rect2(1323, 18, 92, 88)
 const SOUND := Rect2(1216, 18, 94, 88)
 const RESUME := Rect2(488, 553, 465, 76)
 const TOUCH_ACTION := Vector2(1321, 438)
-const TIPS := ["Timber  /  Clear or gold", "Shallows  /  Mist", "Open pool  /  Rain"]
+const TIPS := ["Timber  /  Clear or gold", "Seam  /  Mist", "Open lake  /  Rain"]
 
 @onready var river := get_parent()
 var game: Fishing
@@ -139,7 +139,7 @@ func draw_title() -> void:
 	fade(Rect2(0, height - 240, 1440 + 2 * margin, 240), Color("07140e00"), Color("04181590"), true)
 	for i in 3:
 		tab(Rect2(106 + i * 13, 123, 13, 20), LIME, 6)
-	text("B A S S    F I S H I N G", 160, 141, 20, SOFT)
+	text("R I V E R    &    L A K E", 160, 141, 20, SOFT)
 	text("RIVER", 85, 303, 198, Color.WHITE, DISPLAY)
 	text("STRIKE", 68, 449, 205, LIME, DISPLAY)
 	var hover := START.has_point(river.pointer + position)
@@ -164,6 +164,7 @@ func draw_help() -> void:
 		["REEL", "Hold to pull. Let go to cool tension. Stay in green."],
 		["COUNTER", "Swipe against runs while reeling." if river.mobile else "Steer against runs with A / D while reeling."],
 		["TACTICS", "Tap the lure or weather to switch." if river.mobile else "1–3: lure     W: weather     H: HUD     F: fullscreen"],
+		["THE POINT", "River on the left, current seam ahead, lake on the right."],
 	]
 	for i in hints.size():
 		var y := 211 + 53 * i
@@ -191,7 +192,7 @@ func draw_game() -> void:
 	draw_set_transform(Vector2.ZERO)
 	if state in [S.READY, S.LOAD]:
 		draw_bait()
-		var d := lerpf(3, game.reach(game.yaw), game.power if state == S.LOAD else 0.38)
+		var d := game.aim_distance()
 		var aim: Vector2 = river.project(game.yaw, d)
 		draw_set_transform(aim, 0, Vector2(1, 0.38))
 		for i in 4:
@@ -205,7 +206,7 @@ func draw_game() -> void:
 		elif river.controls_age < 6 and river.mobile:
 			prompt("SWIPE TO AIM     /     HOLD CAST")
 	elif state == S.DRIFT:
-		var offset: float = river.project(game.cast_yaw, game.distance).x - 720
+		var offset: float = river.project(game.lure_yaw, game.distance).x - 720
 		var side := signf(offset)
 		if absf(offset) > 690 + margin:
 			text("<  LURE" if side < 0 else "LURE  >", 45 - margin if side < 0 else 1250 + margin, 303, 34, LIME, DISPLAY)
@@ -275,7 +276,7 @@ func draw_result() -> void:
 	fade(Rect2(-margin, 493, 1440 + 2 * margin, 317), Color("07140e00"), Color("031714f3"), true)
 	tab(Rect2(66, 564, 251, 43), LIME)
 	text("PERSONAL BEST" if game.record else "CATCH  %02d" % game.landed, 96, 596, 27, DARK, DISPLAY)
-	text(Fishing.SPECIES[game.species].to_upper(), 58, 686, 79, Color.WHITE, DISPLAY)
+	text(Fishing.SPECIES[game.species].name.to_upper(), 58, 686, 79, Color.WHITE, DISPLAY)
 	text("%.2f kg     /     %d cm     /     %s" % [game.weight, game.length_cm, Fishing.BAITS[game.bait]], 73, 744, 31, Color.WHITE)
 	text("+%d PTS" % game.points, 1366, 626, 66, LIME, DISPLAY, HORIZONTAL_ALIGNMENT_RIGHT)
 	text("%d IN A ROW    /    %d TOTAL" % [game.streak, game.score], 1366, 666, 24, Color.WHITE, BOLD, HORIZONTAL_ALIGNMENT_RIGHT)
@@ -320,13 +321,13 @@ func draw_portrait() -> void:
 		if river.guide or river.paused:
 			draw_rect(Rect2(0, 0, w, h), Color("051612e4"))
 			text("HOW TO PLAY" if river.guide else "PAUSED", mid, h * 0.23, 82, LIME, DISPLAY, HORIZONTAL_ALIGNMENT_CENTER)
-			var steps := ["Swipe the water to aim.", "Hold CAST for distance, release to throw.", "Tap on STRIKE to set the hook.", "Pulse REEL to keep tension in green.", "Swipe against a run with your other hand.", "Tap the lure or weather to switch."]
+			var steps := ["River left, seam ahead, lake right.", "Swipe the water to aim.", "Hold CAST for distance, release to throw.", "Tap on STRIKE to set the hook.", "Pulse REEL to keep tension in green.", "Swipe against a run with your other hand.", "Tap the lure or weather to switch."]
 			for i in steps.size():
 				text(steps[i], mid, h * 0.35 + i * 71, 32, Color.WHITE, BODY, HORIZONTAL_ALIGNMENT_CENTER)
 		else:
 			fade(Rect2(0, 0, w, h * 0.61), Color("021512ef"), Color("02151200"), true)
 			fade(Rect2(0, h - 420, w, 420), Color("02151200"), Color("021512ee"), true)
-			text("B A S S    F I S H I N G", 72, 170, 25, SOFT)
+			text("R I V E R    &    L A K E", 72, 170, 25, SOFT)
 			text("RIVER", 61, 339, 204, Color.WHITE, DISPLAY)
 			text("STRIKE", 47, 489, 211, LIME, DISPLAY)
 		tab(Rect2(mid - 253, h - 298, 506, 112), LIME)
@@ -338,7 +339,7 @@ func draw_portrait() -> void:
 		if game.state == S.SHOW:
 			fade(Rect2(0, h - 566, w, 566), Color("02151200"), Color("021512ff"), true)
 			text("PERSONAL BEST" if game.record else "CATCH %02d" % game.landed, 44, h - 364, 34, LIME, DISPLAY)
-			text(Fishing.SPECIES[game.species].to_upper(), 40, h - 280, 74, Color.WHITE, DISPLAY)
+			text(Fishing.SPECIES[game.species].name.to_upper(), 40, h - 280, 74, Color.WHITE, DISPLAY)
 			text("%.2f kg     /     %d cm     /     +%d PTS" % [game.weight, game.length_cm, game.points], 46, h - 212, 38)
 			tab(Rect2(38, h - 164, w - 76, 103), LIME)
 			text("RELEASE  &  CAST AGAIN", mid, h - 96, 44, DARK, DISPLAY, HORIZONTAL_ALIGNMENT_CENTER)
@@ -350,7 +351,7 @@ func draw_portrait() -> void:
 		for side in [-1, 1]: draw_rect(Rect2(w - 64 + side * 8, 57, 7, 26), Color.WHITE)
 		text("%02d FISH     %05d PTS" % [game.landed, game.score], 49, 151, 29, Color.WHITE, BOLD)
 		if game.state in [S.READY, S.LOAD]:
-			var distance := lerpf(3, game.reach(game.yaw), game.power if game.state == S.LOAD else 0.38)
+			var distance := game.aim_distance()
 			var aim: Vector2 = river.project(game.yaw, distance) / ui_scale
 			draw_arc(aim, 19, 0, TAU, 40, LIME, 4, true)
 			tab(Rect2(24, h - 236, 418, 146), INK)

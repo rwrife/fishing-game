@@ -6,6 +6,7 @@ const Sounds := preload("res://sounds.gd")
 const Tackle := preload("res://tackle.gd")
 const Geo := preload("res://geometry.gd")
 const Creek := preload("res://creek.gd")
+const Splash := preload("res://splash.gd")
 const SKIES := [Vector3.ZERO, Vector3.RIGHT, Vector3.UP, Vector3.BACK]
 
 var game := Fishing.new()
@@ -24,8 +25,9 @@ var roll := 0.0
 var zoom := 1.0
 var lean := Vector3.ZERO
 var splash_time := 10.0
-var splash_point := Vector2.ZERO
+var splash_point := Vector3.ZERO
 var splash_power := 1.0
+var sprays: Array[Splash] = [Splash.new(), Splash.new(), Splash.new()]
 var water_point := Vector3.ZERO
 var steering := 0.0
 var pointer := Vector2.ZERO
@@ -47,6 +49,7 @@ var look_origin := 0.0
 func _ready() -> void:
 	add_child(sounds)
 	add_child(creek)
+	for spray in sprays: add_child(spray)
 	camera.add_child(tackle)
 	camera.environment = creek.environment
 	game.event.connect(on_event)
@@ -199,23 +202,31 @@ func on_event(key: String) -> void:
 		"load", "weather", "select":
 			sounds.play("click")
 			controls_age = 0
-		"drift": splash(0.46)
+		"drift": splash(0.35, Geo.polar(deg_to_rad(game.cast_yaw), 0.38))
 		"bite":
-			splash(0.88)
+			splash(0.68)
 			sounds.play("bite")
-		"fight", "run":
-			splash(1.0)
+		"fight": splash(0.74)
+		"run":
+			splash(0.56 + game.length_cm * 0.009, run_spray())
 			last_burst = 0
 			touch_side = 0
-		"land": splash(1.44)
+		"land": splash(0.6 + game.length_cm * 0.013, -Geo.polar(deg_to_rad(game.fish_yaw), 0.52))
 		"show": sounds.play("win", -4)
 		"lost": sounds.play("cast", -9, 0.54)
 
 
-func splash(strength: float) -> void:
+func run_spray() -> Vector3:
+	return Geo.polar(deg_to_rad(game.fish_yaw) + PI / 2, 0.65 * game.surge_side)
+
+
+func splash(strength: float, direction := Vector3.ZERO) -> void:
 	splash_time = 0
 	splash_power = strength
-	splash_point = Vector2(game.fish_yaw if game.state in [S.FIGHT, S.LAND] else game.cast_yaw, game.distance)
+	splash_point = Geo.polar(deg_to_rad(game.line_yaw()), game.distance)
+	var spray: Splash = sprays.pop_front()
+	spray.burst(clock, splash_point, strength, direction)
+	sprays.append(spray)
 	sounds.play("splash", -12.0 + strength * 6.0, 1.5 - 0.43 * strength)
 
 
@@ -223,7 +234,8 @@ func demo() -> void:
 	match game.state:
 		S.READY:
 			game.action(false)
-			game.yaw = lerpf(game.yaw, 9 * sin(clock * 0.32) - 9, 0.04)
+			var heading: float = [-57.0, 61.0, 3.0][posmod(game.landed - 1, 3)]
+			game.yaw = lerpf(game.yaw, heading, 0.045)
 			if game.age > 0.8: game.action(true)
 		S.LOAD:
 			if game.age > 0.54: game.action(false)
@@ -256,17 +268,17 @@ func _process(delta: float) -> void:
 			steering = touch_side
 		elif mouse_aim and clock - last_look < 1.4:
 			steering = signf(pointer.x - 720) * smoothstep(499.0, 702.0, absf(pointer.x - 720) - hud.margin)
-	if game.state == S.FIGHT and last_burst > 0.44 and game.run > 0:
-		splash(0.65)
-		last_burst = 0.0
 	game.update(dt, steering)
+	if game.state == S.FIGHT and game.run > 0 and last_burst >= game.jump_time() and last_burst - dt < game.jump_time():
+		splash(0.64 + game.length_cm * 0.013, run_spray())
 	weather = weather.lerp(SKIES[game.weather], 1.0 - exp(-dt * 1.4))
 	tint = Color.WHITE.lerp(Color("9cadc5"), weather.y).lerp(Color("ffd298"), weather.z).lerp(Color("dbe6ee"), weather.x * 0.55)
 	var winding := game.held and game.state in [S.FIGHT, S.DRIFT]
 	sounds.mix_loops(winding, weather.y, game.tension if game.state == S.FIGHT else 0.0)
 	update_camera(dt)
-	water_point = Geo.polar(deg_to_rad(game.fish_yaw if game.state in [S.FIGHT, S.LAND] else game.cast_yaw), game.distance)
-	creek.animate(self, water_point, Geo.polar(deg_to_rad(splash_point.x), splash_point.y))
+	water_point = Geo.polar(deg_to_rad(game.line_yaw()), game.distance)
+	creek.animate(self, water_point, splash_point)
+	for spray in sprays: spray.animate(clock, tint)
 	tackle.animate(self, dt, winding)
 
 
@@ -286,7 +298,7 @@ func update_camera(dt: float) -> void:
 		S.FIGHT:
 			kick = sin(clock * 17) * game.run * 1.7 - 9.0 * exp(-game.age * 6.0)
 			var run := game.surge_side * minf(game.run, 1.0)
-			follow.x = 0.104 * (1 - smoothstep(1.25, 8, game.distance)) + sin(2.4 * game.age) * 0.027
+			follow.x = 0.104 * (1 - smoothstep(Fishing.LANDING_DISTANCE, 8, game.distance)) + sin(2.4 * game.age) * 0.027
 			follow.y = run * 0.091 + 0.032 * sin(2.8 * game.age)
 			follow.z = 0.061 * run - steering * 0.035
 			focus = 0.06 + 0.055 * game.tension
@@ -300,7 +312,7 @@ func update_camera(dt: float) -> void:
 	zoom = lerpf(zoom, 1 + focus, 1.0 - exp(-5 * dt))
 	var yaw := clampf(deg_to_rad(game.yaw) + lean.y, -PI / 2, PI / 2)
 	camera.rotation = Vector3(Geo.PITCH - pitch * 0.0019 - lean.x, -yaw, -roll - lean.z)
-	camera.position.y = Geo.HEIGHT + sin(clock * 2.23) * 0.012
+	camera.position.y = Geo.HEIGHT + sin(clock * 1.7) * 0.004
 	camera.fov = 52.0 / zoom
 	$Sun.light_color = tint
 

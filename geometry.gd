@@ -2,8 +2,8 @@ extends RefCounted
 
 const CENTER := Vector2(720, 405)
 const FOCAL := 830.4
-const HEIGHT := 1.6
-const PITCH := -0.274
+const HEIGHT := 1.88
+const PITCH := -0.31
 
 
 static func ray(point: Vector2, depth: float) -> Vector3:
@@ -37,14 +37,11 @@ static func model(scene: PackedScene) -> Node3D:
 				mat.metallic = 0.32
 				mat.roughness = 0.21
 				mat.clearcoat_enabled = true
-			"chart", "sonar":
-				mat.albedo_texture = load("res://art/%s.webp" % part.name)
-				mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			"cloth", "carpet":
+			"cloth":
 				mat.roughness = 0.94
 				mat.albedo_texture = preload("res://art/fabric.webp")
 				mat.uv1_triplanar = true
-				mat.uv1_scale = Vector3.ONE * (4.5 if part.name == &"cloth" else 1.8)
+				mat.uv1_scale = Vector3.ONE * 4.5
 				mat.albedo_color = Color(1.35, 1.35, 1.35)
 		part.material_override = mat
 	return instance

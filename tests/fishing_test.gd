@@ -26,11 +26,51 @@ func hook(angle: float, bait: int, sky: int) -> Fishing:
 		if game.state == S.BITE: break
 	check(game.state == S.BITE and game.cast_yaw == angle, "The lure must stay on the chosen heading as the camera pans")
 	game.action(true)
-	check(game.state == S.FIGHT, "Timed strike should hook the fish")
+	check(game.state == S.FIGHT and game.fish_yaw == game.lure_yaw, "Strike must hook at the drifting lure")
 	return game
 
 
+func check_current() -> void:
+	var game := Fishing.new()
+	game.bite_after = 20
+	game.cast_yaw = -50
+	game.distance = 7
+	game.enter(S.DRIFT)
+	for i in 120: game.update(DT, 0)
+	check(game.line_yaw() > -45 and game.distance < 7, "The river should sweep a lure downstream independently of aim")
+	game.cast_yaw = 65
+	game.distance = 16
+	game.enter(S.DRIFT)
+	for i in 120: game.update(DT, -1)
+	check(game.line_yaw() == 65 and game.distance == 16, "A lake cast should stay in slack water while looking away")
+	game.action(true)
+	for i in 300:
+		game.update(DT, 0)
+		if game.state != S.DRIFT: break
+	check(game.state == S.READY and game.distance > 2.6, "Empty retrieves should stop clear of the gravel point")
+
+
+func check_sizes() -> void:
+	var game := Fishing.new()
+	game.rng.seed = 704
+	var sizes := {}
+	for i in 700:
+		game.bait = i % Fishing.BAITS.size()
+		game.lure_yaw = [-65, 0, 69][(i / 3) % 3]
+		game.weather = i % Fishing.SKIES.size()
+		game.choose_fish()
+		var fish: Dictionary = Fishing.SPECIES[game.species]
+		check(game.length_cm >= fish.cm.x and game.length_cm <= fish.cm.y and game.weight > 0, "Invalid catch size for " + fish.name)
+		if not sizes.has(fish.name): sizes[fish.name] = {}
+		sizes[fish.name][game.length_cm] = true
+	check(sizes.size() == Fishing.SPECIES.size(), "Every fish species must be catchable")
+	for name: String in sizes:
+		check(sizes[name].size() > 1, "Expected variable lengths for " + name)
+
+
 func _initialize() -> void:
+	check_current()
+	check_sizes()
 	var game := Fishing.new()
 	check(game.attraction(0, -60, 0, 0) > game.attraction(0, -60, 2, 0), "Lure preference")
 	check(game.attraction(2, 70, 2, 2) > game.attraction(2, 70, 2, 0), "Weather preference")
@@ -44,6 +84,7 @@ func _initialize() -> void:
 			game.update(DT, -game.surge_side)
 			if game.state == S.SHOW: break
 		check(game.state == S.SHOW and game.landed == 1 and game.points > 0, "A controlled retrieve must land and score exactly once")
+		check(game.distance > 2.6, "A hooked fish should be lifted before reaching dry ground")
 		game.action(false)
 		game.action(true)
 		check(game.state == S.READY and game.score == game.points, "Release must return to fishing without losing points")
