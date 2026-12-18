@@ -35,8 +35,9 @@ void fragment() {
 	} else {
 		vec2 surface = texture(skin_surface, UV).rg;
 		vec3 skin = texture(skin_color, UV).rgb;
-		vec3 soft = texture(skin_color, UV, 1.9).rgb;
-		skin = mix(skin, soft, 0.44);
+		vec3 soft = texture(skin_color, UV, 2.1).rgb;
+		float palm = smoothstep(0.06, 0.26, 1.0 - COLOR.a);
+		skin = mix(skin, soft, 0.42 + 0.32 * palm);
 		float pigment = freckles(UV * 113.0) * COLOR.b;
 		float pores = texture(twill, UV * 6.0).r;
 		skin *= vec3(1.0) - vec3(0.22, 0.29, 0.35) * pigment;
@@ -49,7 +50,7 @@ void fragment() {
 		vec3 tan = mix(vec3(1.0), vec3(0.82, 0.74, 0.68), smoothstep(0.71, 1.0, COLOR.b));
 		ALBEDO = skin * occlusion * flush * tan * vec3(0.79, 0.84, 0.9);
 		NORMAL_MAP = texture(skin_normal, UV).rgb;
-		NORMAL_MAP_DEPTH = 0.35 + 0.13 * tips;
+		NORMAL_MAP_DEPTH = 0.35 + 0.08 * tips - 0.13 * palm;
 		BACKLIGHT = vec3(0.085, 0.038, 0.023) * occlusion;
 		ROUGHNESS = clamp(surface.r - 0.14, 0.44, 0.78);
 		SPECULAR = (0.19 + 0.15 * surface.g) * occlusion;

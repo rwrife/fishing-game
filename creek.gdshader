@@ -108,7 +108,7 @@ void fragment() {
 		streak = (streak - 0.5) * amplitude + 0.5;
 		float bubbles = texture(surface, p * vec2(1.4, 3.2) + noise * 0.45 + drift * 4.0, -1.4).r;
 		float froth = streak.x * 0.72 + streak.y * 0.28 + rolls.b * 0.14 + (bubbles - 0.5) * 0.44;
-		float density = river * (0.083 + upstream * 0.094) + shear * 0.122 + min(whitewater, 1.0) * 0.237;
+		float density = river * (0.083 + upstream * (0.07 + noise.g * 0.107)) + shear * 0.113 + min(whitewater, 1.0) * 0.237;
 		foam = smoothstep(0.791, 1.028, froth + density - mouth * 0.033) * min(0.74, density * 4.0) * (0.38 + bubbles);
 		foam += whitewater * (0.065 + 0.31 * rolls.b) * bubbles;
 		foam *= 1.0 - mouth * 0.046;
@@ -143,8 +143,8 @@ void fragment() {
 		float fade = (1.0 - smoothstep(0.06, 1.14 + power * 1.52, age)) * sqrt(power);
 		float ripples = exp(-abs(ring) * (ring > 0.0 ? 16.0 : 3.9)) * sin(ring * 36.0 / (0.53 + power * 0.42));
 		slope += normalize(delta + 0.00001) * ripples * fade * 0.26;
-		vec2 trail = p - bait + slope * 0.32;
-		float d = length(trail);
+		vec2 trail = p - bait + slope * 0.32 + wash * 0.073;
+		float d = length(trail - velocity * 0.09) * (1.0 + 0.18 * wash.y);
 		float wake = disturbance * exp(-d * 2.67);
 		slope += normalize(trail + 0.00001) * wake * sin(d * 32.0 - clock * 9.4) * 0.44;
 		float foam_radius = (0.17 + 0.39 * smoothstep(0.0, 0.57, age)) * power;

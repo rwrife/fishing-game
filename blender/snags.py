@@ -82,13 +82,13 @@ limb([(-2.62, .51, .04, .08), (-2.83, .45, .42, .058), (-3.08, .31, .56, .023)])
 
 # Splits follow the grain on the weathered crowns, with pale exposed tips.
 for base, radius in [((-1.23, .34, 1.92), .26), ((1.09, -.89, .6), .31), ((2.3, .79, .99), .15)]:
-    for j in range(13):
+    for j in range(7):
         a = j * 2.4
         radial = Vector((cos(a), sin(a), 0))
         start = Vector(base) + radial * (.84 * radius)
-        tip = start + radial * rng.uniform(-.05, .08) + Vector((0, 0, rng.uniform(.14, .46)))
+        tip = start + radial * rng.uniform(-.08, .12) + Vector((0, 0, rng.uniform(.08, .25)))
         mid = start.lerp(tip, .65) + Vector((.018, -.006, 0))
-        limb([(*start, .031), (*mid, .016), (*tip, .005)], 6, True)
+        limb([(*start, .035), (*mid, .024), (*tip, rng.uniform(.007,.021))], 6, True)
 
 mesh = bpy.data.meshes.new("Storm breaks")
 mesh.from_pydata(verts, [], faces, shade_flat=False)
