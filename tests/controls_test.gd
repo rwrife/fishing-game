@@ -1,0 +1,176 @@
+extends SceneTree
+
+const Fishing := preload("res://fishing.gd")
+const Fish := preload("res://fish.gd")
+const S := Fishing.State
+var river
+var failed := false
+
+
+func check(ok: bool, message: String) -> void:
+	if not ok:
+		push_error(message)
+		failed = true
+
+
+func tap(index: int, point: Vector2, down: bool) -> void:
+	var event := InputEventScreenTouch.new()
+	event.index = index
+	event.position = point
+	event.pressed = down
+	river._input(event)
+
+
+func check_finger_lengths() -> void:
+	var tackle: Node3D = river.tackle
+	var grip: Skeleton3D = tackle.grip.get_node("Skeleton3D")
+	for pose: Node3D in [tackle.hand, tackle.pinch, tackle.support]:
+		var skeleton: Skeleton3D = pose.get_node("Skeleton3D")
+		for digit in ["Thumb", "Index", "Middle", "Ring", "Pinky"]:
+			for joint in ["2", "3"]:
+				var bone: String = digit + joint
+				var length := grip.get_bone_rest(grip.find_bone(bone)).origin.length()
+				var other := skeleton.get_bone_rest(skeleton.find_bone(bone)).origin.length()
+				check(is_equal_approx(length, other), "%s stretches %s" % [pose.name, bone])
+
+
+func check_sun() -> void:
+	var sun: DirectionalLight3D = river.get_node("Sun")
+	var g: Fishing = river.game
+	var original := g.yaw
+	var daylight := sun.global_basis.z
+	for sky in [Fishing.Weather.FAIR, Fishing.Weather.SUNSET, Fishing.Weather.RAIN, Fishing.Weather.MIST]:
+		g.weather = sky
+		river.weather = river.SKIES[sky]
+		g.yaw = -70
+		river._process(0.0)
+		var direction := sun.global_basis.z
+		var color := sun.light_color
+		var energy := sun.light_energy
+		g.yaw = 70
+		river._process(0.0)
+		check(sun.global_basis.z.is_equal_approx(direction) and sun.light_color == color and sun.light_energy == energy,
+			"Turning from river to lake must not change the sun")
+		for surface: ShaderMaterial in [river.creek.sky, river.creek.lake]:
+			check(direction.is_equal_approx(surface.get_shader_parameter("sun")), "The water and sky must use the same world-space sun")
+		if sky == Fishing.Weather.FAIR: daylight = direction
+		if sky == Fishing.Weather.SUNSET: check(direction.y < daylight.y, "Golden hour must lower the sun")
+	g.yaw = original
+	g.weather = Fishing.Weather.FAIR
+	river.weather = Vector3.ZERO
+	river._process(0.0)
+
+
+func check_fish_rigs() -> void:
+	var fish: Fish = river.tackle.fish
+	var models := {}
+	for index in Fishing.SPECIES.size():
+		fish.set_species(index)
+		models[fish.model.scene_file_path] = true
+		var tail := fish.bones.find_bone("TailTip")
+		var jaw := fish.bones.find_bone("Jaw")
+		fish.animate(0.0, false)
+		var first := fish.bones.get_bone_global_pose(tail)
+		fish.animate(0.12, false)
+		check(not first.is_equal_approx(fish.bones.get_bone_global_pose(tail)), "Swimming must move the tail")
+		fish.animate(0.0, true)
+		var grip := fish.lip_anchor()
+		fish.animate(0.21, true)
+		check(jaw >= 0 and grip.distance_to(fish.lip_anchor()) > 0.00001, "The grip must follow the moving lower jaw")
+	check(models.size() == Fishing.SPECIES.size(), "Each catch needs its own rigged model")
+
+
+func check_wild_rise() -> void:
+	var g: Fishing = river.game
+	var wildlife: Node3D = river.creek.wildlife
+	g.yaw = -65
+	var previous: float = wildlife.rise_at
+	wildlife.next_rise = river.clock
+	river._process(0.05)
+	check(wildlife.rise_at == previous, "Wild feeding jumps belong on the lake")
+	g.yaw = 65
+	for i in 37: river._process(0.05)
+	check(wildlife.hunter.visible and wildlife.hunter.position.y > 0.2, "The lake fish must break the surface to catch a flying insect")
+	for i in 15: river._process(0.05)
+	check(not wildlife.hunter.visible and wildlife.impacts == 2, "A feeding jump should make separate takeoff and reentry splashes")
+	check(g.state == S.READY and g.landed == 0 and g.score == 0, "Wild feeding must not hook or award a fish")
+
+
+func _initialize() -> void:
+	run.call_deferred()
+
+
+func run() -> void:
+	root.size = Vector2i(1440, 810)
+	river = load("res://river.tscn").instantiate()
+	root.add_child(river)
+	river.set_process(false)
+	check_finger_lengths()
+	check_fish_rigs()
+	for i in 1500: river._process(1.0 / 60.0)
+	check(river.title and river.game.landed > 0, "Title demo must play through the catch")
+	tap(0, Vector2(235, 552), true)
+	tap(0, Vector2(235, 552), false)
+	var g: Fishing = river.game
+	check(not river.title and g.landed == 0 and g.state == S.READY, "Start must reset the demo")
+	check_sun()
+	check_wild_rise()
+	tap(1, Vector2(103, 720), true)
+	tap(1, Vector2(103, 720), false)
+	tap(1, Vector2(130, 65), true)
+	tap(1, Vector2(130, 65), false)
+	check(g.bait == 2 and g.weather == 1, "Touch shortcuts must change tackle and conditions")
+	var cast := Vector2(1321, 438)
+	tap(1, cast, true)
+	tap(2, Vector2(770, 319), true)
+	var drag := InputEventScreenDrag.new()
+	drag.index = 2
+	drag.relative = Vector2(-1040, 0)
+	river._input(drag)
+	check(g.state == S.LOAD and g.yaw == -90, "A second finger can aim while charging")
+	drag.relative.x = 1620
+	river._input(drag)
+	tap(2, Vector2.ZERO, false)
+	check(g.held and g.yaw == 90, "Releasing the aiming finger must not cast")
+	tap(1, cast, false)
+	check(g.state == S.CAST and g.cast_yaw == 90, "Releasing the action finger must cast")
+	for i in 510:
+		river._process(1.0 / 60.0)
+		if g.state == S.BITE: break
+	tap(1, cast, true)
+	tap(2, Vector2(145, 470), true)
+	g.run = 0.8
+	g.surge_side = 1
+	var handle: Node3D = river.tackle.handle
+	var knob := handle.basis.y
+	river._process(1.0 / 60.0)
+	check(g.state == S.FIGHT and g.held and g.countering, "Multi-touch counter and reel")
+	check(knob.signed_angle_to(handle.basis.y, Vector3.LEFT) > 0.0, "Reel must turn counterclockwise from the crank side")
+	river.toggle_pause()
+	var distance := g.distance
+	river._process(0.1)
+	check(g.distance == distance and not g.held, "Pause must freeze the fight and release input")
+	root.size = Vector2i(390, 844)
+	await process_frame
+	check(river.hud.narrow, "Rotating a phone must enable the full-height layout")
+	var screen := root.get_visible_rect().size
+	tap(0, screen * Vector2(0.5, 0.93), true)
+	tap(0, screen * Vector2(0.5, 0.93), false)
+	check(river.title, "Portrait pause menu must return to the demo")
+	tap(0, screen * Vector2(0.5, 0.85), true)
+	tap(0, screen * Vector2(0.5, 0.85), false)
+	g = river.game
+	tap(0, screen * Vector2(0.25, 0.9), true)
+	tap(0, screen * Vector2(0.25, 0.9), false)
+	tap(0, screen * Vector2(0.18, 0.04), true)
+	tap(0, screen * Vector2(0.18, 0.04), false)
+	check(not river.title and g.bait == 2 and g.weather == 1, "Portrait tackle and weather hit targets")
+	cast = screen * Vector2(0.83, 0.9)
+	tap(0, cast, true)
+	river._process(0.1)
+	tap(0, cast, false)
+	check(g.state == S.CAST, "A portrait cast must release from the bottom-right control")
+	river.queue_free()
+	for i in 12: await process_frame
+	if not failed: print("Title and touch controls passed")
+	quit(1 if failed else 0)

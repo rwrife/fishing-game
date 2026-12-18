@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="220" height="106">
+ <defs><linearGradient id="gold" x2="0" y2="1"><stop stop-color="#976b24"/><stop offset=".3" stop-color="#f7c153"/><stop offset=".52" stop-color="#fffacf"/><stop offset=".74" stop-color="#ba6519"/><stop offset="1" stop-color="#ffbd28"/></linearGradient></defs>
+ <path d="M52 23L117 10L205 50L100 69Q64 69 86 45L103 41L96 48" fill="none" stroke="#dddde0" stroke-width="3"/>
+ <path d="M94 14Q69 -2 23 30Q61 50 94 14M140 22Q115 8 90 42Q134 48 140 22" fill="url(#gold)" stroke="#643617" stroke-width="2"/>
+ <path d="M165 62Q97 31 9 58L80 57L16 86L75 72L56 96L169 69Z" fill="#ec5622"/>
+ <path d="M166 57Q116 38 38 52L119 59L33 75L121 66L71 96L165 69Z" fill="#e4f442"/>
+ <path d="M17 97Q113 50 174 61M52 102Q116 68 171 68M35 53L118 54" fill="none" stroke="white" stroke-width="3"/>
+ <ellipse cx="172" cy="61" rx="23" ry="12" fill="url(#gold)"/><circle cx="180" cy="59" r="5"/>
+</svg>
