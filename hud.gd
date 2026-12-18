@@ -19,7 +19,6 @@ const PAUSE := Rect2(1323, 18, 92, 88)
 const SOUND := Rect2(1216, 18, 94, 88)
 const RESUME := Rect2(488, 553, 465, 76)
 const TOUCH_ACTION := Vector2(1321, 438)
-const TIPS := ["Timber  /  Clear or gold", "Seam  /  Mist", "Open lake  /  Rain"]
 
 @onready var river := get_parent()
 var game: Fishing
@@ -208,12 +207,7 @@ func draw_game() -> void:
 			draw_arc(Vector2.ZERO, 27, PI * i / 2 + 0.21, PI * i / 2 + 1.37, 14, Color("0000007f"), 7, true)
 			draw_arc(Vector2.ZERO, 27, PI * i / 2 + 0.21, PI * i / 2 + 1.37, 14, LIME, 4, true)
 		draw_set_transform(Vector2.ZERO)
-		if state == S.LOAD:
-			meter("RELEASE TO CAST     %.1f m" % d, game.power, false)
-		elif river.controls_age < 9 and not river.mobile:
-			prompt("POINT TO AIM     /     CLICK TO CAST     /     MOVE TO EDGE TO PAN")
-		elif river.controls_age < 6 and river.mobile:
-			prompt("SWIPE TO AIM     /     HOLD CAST")
+		cast_meter(Rect2(470, height - 148, 500, 112))
 	elif state == S.DRIFT:
 		var offset: float = river.project(game.lure_yaw, game.distance).x - 720
 		var side := signf(offset)
@@ -228,7 +222,7 @@ func draw_game() -> void:
 		var hint := reel_prompt()
 		if game.tension > Fishing.SAFE_HIGH: hint = "EASE OFF!"
 		elif game.tension < Fishing.SAFE_LOW: hint = "SLACK!  REEL IN"
-		meter("%s    /    %.1f m" % [hint, game.distance], game.tension, true)
+		tension_meter("%s    /    %.1f m" % [hint, game.distance])
 		if game.run > 0:
 			var counter := "COUNTER LEFT   <" if game.surge_side > 0 else ">   COUNTER RIGHT"
 			if game.countering: counter = "RUN BLOCKED"
@@ -277,23 +271,45 @@ func draw_bait() -> void:
 	var x := LURE.position.x
 	draw_texture_rect(Tackle.LURES[game.bait], Rect2(x + 21, 700, 104, 53), false)
 	text(Fishing.BAITS[game.bait].to_upper(), x + 132, 701 if river.mobile else 719, 34 if river.mobile else 27, Color.WHITE, DISPLAY)
-	text(TIPS[game.bait], x + 132, 736 if river.mobile else 743, 27 if river.mobile else 17, LIME, BOLD if river.mobile else BODY)
+	text(game.aim_tip(), x + 132, 736 if river.mobile else 743, 27 if river.mobile else 17, LIME, BOLD if river.mobile else BODY)
 	text("Tap to switch" if river.mobile else "1    2    3    /    SWITCH", x + 132, 766, 23 if river.mobile else 15, SOFT, BOLD)
 	draw_set_transform(Vector2.ZERO)
 
 
-func meter(message: String, fraction: float, fight: bool) -> void:
-	if fight: draw_set_transform(Vector2(-436 - margin, 0))
+func cast_meter(panel: Rect2) -> void:
+	var power := game.aim_power()
+	var distance := game.aim_distance()
+	var limit := game.reach(game.aim_yaw())
+	var color := HOT if game.shallow(game.aim_yaw(), distance) else LIME
+	var left := panel.position.x + 32
+	var y := panel.position.y + 35
+	var right := panel.end.x - 32
+	var label := "RELEASE TO CAST" if game.state == S.LOAD else ("HOLD CAST" if river.mobile else "CLICK TO CAST")
+	tab(panel, INK)
+	text("POWER   %d%%" % roundi(100 * power), left, y, 27, color, BOLD)
+	text("%.1f / %.1f m" % [distance, limit], right, y, 31, Color.WHITE, DISPLAY, HORIZONTAL_ALIGNMENT_RIGHT)
+	var bar := Rect2(left, y + 12, right - left, 14)
+	draw_rect(bar, Color("ffffff40"))
+	draw_rect(Rect2(bar.position, Vector2(bar.size.x * power, bar.size.y)), color)
+	for i in range(1, 4):
+		draw_rect(Rect2(left + bar.size.x * i / 4, bar.position.y, 2, bar.size.y), INK)
+	draw_rect(Rect2(left + bar.size.x * power - 3, y + 8, 6, 22), Color.WHITE)
+	text(label, left, y + 56, 21, Color.WHITE, BOLD)
+	var hint := "SWIPE TO AIM" if river.mobile else "EDGE TO PAN"
+	if not river.mobile and game.mouse_target == Vector2.ZERO:
+		hint = "A / D TO AIM" if game.state == S.LOAD else "HOLD SPACE"
+	text(hint, right, y + 56, 21, SOFT, BOLD, HORIZONTAL_ALIGNMENT_RIGHT)
+
+
+func tension_meter(message: String) -> void:
+	draw_set_transform(Vector2(-436 - margin, height - 810))
 	tab(Rect2(465, 662, 510, 112), INK)
-	center(message, 708, 34, Color.WHITE if not fight or game.danger == 0 else HOT, DISPLAY)
+	center(message, 708, 34, Color.WHITE if game.danger == 0 else HOT, DISPLAY)
 	var bar := Rect2(513, 726, 414, 17)
-	draw_rect(bar, Color("a64228") if fight else Color("ffffff40"))
-	if fight:
-		draw_rect(Rect2(513 + 414 * Fishing.SAFE_LOW, 726, 414 * (Fishing.SAFE_HIGH - Fishing.SAFE_LOW), 17), LIME)
-		boost_zone(bar)
-	else:
-		draw_rect(Rect2(513, 726, 414 * fraction, 17), LIME)
-	draw_rect(Rect2(509 + 414 * fraction, 720, 8, 29), Color.WHITE)
+	draw_rect(bar, Color("a64228"))
+	draw_rect(Rect2(513 + 414 * Fishing.SAFE_LOW, 726, 414 * (Fishing.SAFE_HIGH - Fishing.SAFE_LOW), 17), LIME)
+	boost_zone(bar)
+	draw_rect(Rect2(509 + 414 * game.tension, 720, 8, 29), Color.WHITE)
 	draw_set_transform(Vector2.ZERO)
 
 
@@ -390,24 +406,22 @@ func draw_portrait() -> void:
 			tab(Rect2(24, h - 236, 418, 146), INK)
 			draw_texture_rect(Tackle.LURES[game.bait], Rect2(47, h - 192, 106, 54), false)
 			text(Fishing.BAITS[game.bait].to_upper(), 164, h - 189, 34, Color.WHITE, DISPLAY)
-			text(TIPS[game.bait], 164, h - 153, 27, LIME, BOLD)
+			text(game.aim_tip(), 164, h - 153, 27, LIME, BOLD)
 			text("Tap to switch", 164, h - 117, 23, SOFT, BOLD)
-		if game.state in [S.LOAD, S.FIGHT]:
-			var fight := game.state == S.FIGHT
+			cast_meter(Rect2(26, h - 408, w - 52, 112))
+		elif game.state == S.FIGHT:
 			var bar := Rect2(66, h - 338, w - 132, 24)
 			tab(Rect2(26, h - 422, w - 52, 134), INK)
-			var label := "RELEASE TO CAST"
-			if fight:
-				label = "EASE OFF!" if game.tension > Fishing.SAFE_HIGH else "%s   /   %.1f m" % [reel_prompt(), game.distance]
-				if game.run > 0:
-					label = "RUN BLOCKED" if game.countering else ("COUNTER LEFT" if game.surge_side > 0 else "COUNTER RIGHT")
+			var label := "EASE OFF!" if game.tension > Fishing.SAFE_HIGH else "%s   /   %.1f m" % [reel_prompt(), game.distance]
+			if game.run > 0:
+				label = "RUN BLOCKED" if game.countering else ("COUNTER LEFT" if game.surge_side > 0 else "COUNTER RIGHT")
 			text(label, mid, h - 365, 39, Color.WHITE, DISPLAY, HORIZONTAL_ALIGNMENT_CENTER)
-			draw_rect(bar, HOT if fight else SOFT)
-			var start := Fishing.SAFE_LOW if fight else 0.0
-			var end := Fishing.SAFE_HIGH if fight else game.power
+			draw_rect(bar, HOT)
+			var start := Fishing.SAFE_LOW
+			var end := Fishing.SAFE_HIGH
 			draw_rect(Rect2(bar.position + Vector2.RIGHT * bar.size.x * start, Vector2(bar.size.x * (end - start), 24)), LIME)
-			if fight: boost_zone(bar)
-			draw_rect(Rect2(61 + bar.size.x * (game.tension if fight else game.power), h - 345, 10, 38), Color.WHITE)
+			boost_zone(bar)
+			draw_rect(Rect2(61 + bar.size.x * game.tension, h - 345, 10, 38), Color.WHITE)
 		elif game.state in [S.DRIFT, S.BITE, S.LOST]:
 			var label := drift_prompt()
 			if game.state == S.BITE: label = "STRIKE!   TAP NOW"

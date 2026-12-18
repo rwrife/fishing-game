@@ -14,7 +14,7 @@ func check(ok: bool, message: String) -> void:
 
 func hook(angle: float, bait: int, sky: int) -> Fishing:
 	var game := Fishing.new()
-	game.rng.seed = 173 + bait + sky
+	game.rng.seed = 2 # A strike even on a poorly matched cast.
 	game.select_bait(bait)
 	game.weather = sky
 	game.yaw = angle
@@ -58,7 +58,9 @@ func check_sizes() -> void:
 		game.bait = i % Fishing.BAITS.size()
 		game.lure_yaw = [-65, 0, 69][(i / 3) % 3]
 		game.weather = i % Fishing.SKIES.size()
-		game.choose_fish()
+		game.distance = [7, 12, 21][i % 3]
+		game.resolve_bite()
+		if game.state != S.BITE: continue
 		var fish: Dictionary = Fishing.SPECIES[game.species]
 		check(game.length_cm >= fish.cm.x and game.length_cm <= fish.cm.y and game.weight > 0, "Invalid catch size for " + fish.name)
 		if not sizes.has(fish.name): sizes[fish.name] = {}
@@ -70,6 +72,7 @@ func check_sizes() -> void:
 
 func check_shallows() -> void:
 	var game := Fishing.new(func(_angle: float, meters: float) -> float: return 0.18 if meters > 18 else 1.2)
+	game.rng.seed = 13
 	game.cast_yaw = 90
 	game.bite_after = 0.1
 	for meters in [3.6, 20.0]:
@@ -107,15 +110,67 @@ func check_power_reel() -> void:
 	check(g.boost_strength() == 0.0, "Holding the reel must not sustain a boost")
 
 
+func check_cast_odds() -> void:
+	var g := Fishing.new()
+	g.rng.seed = 851
+	g.cast_yaw = 65
+	g.bait = 1
+	g.streak = 3
+	for spot in [[15.0, Fishing.Weather.SUNSET], [22.0, Fishing.Weather.SUNSET], [15.0, Fishing.Weather.RAIN]]:
+		g.weather = spot[1]
+		var bites := 0
+		var crappie := 0
+		for i in 4000:
+			g.distance = spot[0]
+			g.interest = 0.0
+			g.bite_after = DT
+			g.enter(S.DRIFT)
+			g.update(DT, 0)
+			if g.state == S.BITE:
+				bites += 1
+				if g.species == 6: crappie += 1
+			else:
+				g.update(0.1, 0)
+				check(g.state == S.LOST and g.streak == 3 and g.landed == 0, "A blank cast cannot reroll or cost a streak")
+		var rate := bites / 4000.0
+		if spot[0] == 22.0:
+			check(absf(rate - 0.25) < 0.025, "A poor open-water match should draw strikes on about one cast in four")
+		elif g.weather == Fishing.Weather.SUNSET:
+			check(absf(rate - 0.50) < 0.025 and crappie > bites * 0.6, "Targeting crappie in timber at sunset should reward about half of casts")
+		else:
+			check(rate > 0.29 and rate < 0.41, "Less favorable weather should reduce the bite rate in the same cover")
+
+
+func check_range() -> void:
+	var g := Fishing.new()
+	g.yaw = -90
+	g.action(true)
+	g.update((1.0 - 0.38) / 0.9, 0)
+	var shown := g.aim_distance()
+	check(is_equal_approx(g.aim_power(), 1.0) and shown > g.reach(-45), "Full power should reach farther up the channel than across the timber")
+	g.action(false)
+	check(is_equal_approx(g.cast_distance, shown), "The meter must predict the actual upstream cast")
+	g.enter(S.READY)
+	g.mouse_target = Vector2(65, 15)
+	check(is_equal_approx(lerpf(Fishing.MIN_CAST, g.reach(65), g.aim_power()), 15.0), "Mouse power must use the target's local reach")
+	g.action(true)
+	g.update(0.8, 0)
+	g.action(false)
+	check(g.cast_distance == 15 and g.cast_yaw == 65, "Holding the mouse must not charge away from the chosen target")
+
+
 func _initialize() -> void:
 	check_current()
 	check_sizes()
 	check_shallows()
 	check_power_reel()
+	check_cast_odds()
+	check_range()
 	var game := Fishing.new()
-	check(game.attraction(0, -60, 0, 0) > game.attraction(0, -60, 2, 0), "Lure preference")
-	check(game.attraction(2, 70, 2, 2) > game.attraction(2, 70, 2, 0), "Weather preference")
-	check(game.attraction(1, 0, 1, 1) > game.attraction(1, 88, 1, 1), "Cover preference")
+	check(game.attraction(0, -60, 0, 0, 7) > game.attraction(0, -60, 2, 0, 7), "Lure preference")
+	check(game.attraction(2, 70, 2, 2, 22) > game.attraction(2, 70, 2, 0, 22), "Weather preference")
+	check(game.attraction(1, 0, 1, 1, 9) > game.attraction(1, 88, 1, 1, 9), "Cover preference")
+	check(game.attraction(5, 0, 2, 1, 12) > game.attraction(5, 0, 2, 1, 6), "Trout prefer the deeper seam")
 	for i in 4:
 		game = hook([-90.0, 0.0, 90.0, -35.0][i], i % 3, i)
 		for frame in 2400:

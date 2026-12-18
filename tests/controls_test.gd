@@ -49,9 +49,11 @@ func check_mouse_aim() -> void:
 	mouse_button(first, true)
 	var second := Vector2(920, 480)
 	move_mouse(second, true)
+	var range_at_press := g.aim_distance()
 	for i in 36: river._process(1.0 / 60.0)
 	target = river.project(g.aim_yaw(), g.aim_distance())
 	check(target.distance_to(second) < 1 and g.yaw == 0, "Dragging during a cast must keep the target under the mouse")
+	check(absf(g.aim_distance() - range_at_press) < 0.01, "A stationary pointer should keep the power meter steady")
 	mouse_button(second, false)
 	check(g.state == S.CAST and river.project(g.cast_yaw, g.cast_distance).distance_to(second) < 1,
 		"The released cast must land on the displayed point")
@@ -227,6 +229,7 @@ func run() -> void:
 	river.set_process(false)
 	check_finger_lengths()
 	check_fish_rigs()
+	river.game.rng.seed = 13
 	for i in 1500: river._process(1.0 / 60.0)
 	check(river.title and river.game.landed > 0, "Title demo must play through the catch")
 	tap(0, Vector2(235, 552), true)
@@ -238,6 +241,7 @@ func run() -> void:
 	check_landing()
 	check_mouse_aim()
 	g = river.game
+	g.rng.seed = 2
 	tap(1, Vector2(103, 720), true)
 	tap(1, Vector2(103, 720), false)
 	tap(1, Vector2(130, 65), true)
