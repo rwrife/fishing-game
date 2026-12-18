@@ -2,6 +2,7 @@ extends Node3D
 
 const Geo := preload("res://geometry.gd")
 const Bank := preload("res://bank.gd")
+const Peninsula := preload("res://peninsula.gd")
 const RAIN_COUNT := 520
 
 var bank := Bank.new()
@@ -31,9 +32,7 @@ func _ready() -> void:
 	environment.tonemap_exposure = 0.92
 	environment.tonemap_white = 2.7
 	add_child(bank)
-	var bow := Geo.model(preload("res://art/bow.glb"))
-	bow.position = Vector3(0, -0.094, 0.51)
-	add_child(bow)
+	add_child(Peninsula.new())
 	reflection.size = Vector2i(640, 360)
 	reflection.world_3d = get_world_3d()
 	reflection.handle_input_locally = false

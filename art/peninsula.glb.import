@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://gv4v5yhw56h6"
-path="res://.godot/imported/bow.glb-9d6a4ecab474f1b221404486c09b3cae.scn"
+uid="uid://d2q18qcvg7o1h"
+path="res://.godot/imported/peninsula.glb-95064b13642d0d03406157f103cf6a16.scn"
 
 [deps]
 
-source_file="res://art/bow.glb"
-dest_files=["res://.godot/imported/bow.glb-9d6a4ecab474f1b221404486c09b3cae.scn"]
+source_file="res://art/peninsula.glb"
+dest_files=["res://.godot/imported/peninsula.glb-95064b13642d0d03406157f103cf6a16.scn"]
 
 [params]
 
