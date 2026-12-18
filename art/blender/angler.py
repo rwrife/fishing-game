@@ -39,9 +39,9 @@ FLEX = {
     'pinch': {
         'Thumb': ((0, 1, -3), (0, 4, -3), (0, -10, 16)),
         'Index': ((0, 5, 9), (0, 9, -2), (0, 18, -2)),
-        'Middle': ((0, 4, 2), (0, 10, -4), (0, 16, 3)),
-        'Ring': ((0, 3, 0), (0, 10, 0), (0, 11, 2)),
-        'Pinky': ((0, 1, -2), (0, 11, -1), (0, 7, 5)),
+        'Middle': ((0, -5, -6), (0, -14, -2), (0, -16, 3)),
+        'Ring': ((0, -4, -5), (0, -9, -1), (0, -14, 2)),
+        'Pinky': ((0, -2, -3), (0, -4, 1), (0, -11, 5)),
     },
     'support': {
         'Thumb': ((6, -12, 2), (2, -6, 0), (-17, -10, 0)),
@@ -141,7 +141,7 @@ def contact_shadows(bm, pigment, wrist, axis):
             if depth is not None:
                 shade += 1 - smooth(.004, .028, depth)
         for loop in v.link_loops:
-            loop[pigment][0] *= 1 - .76 * shade / len(rays)
+            loop[pigment][0] *= 1 - .58 * shade / len(rays)
 
 
 def sculpt(name, skin, axis, wrist):
@@ -183,9 +183,9 @@ def sculpt(name, skin, axis, wrist):
                 v.co += radius.normalized() * max(0, .0164 - radius.length) * finger
             spool = Vector((0, v.co.y + .008, v.co.z - .032))
             contact += thumb * (1 - smooth(.017, .024, spool.length))
+        if name in ('wind', 'pinch', 'support') and along < -.008:
+            fold = knuckles(skin.parent.data.bones, v, weights, groups)
         if name == 'wind':
-            if along < -.008:
-                fold = knuckles(skin.parent.data.bones, v, weights, groups)
             r = Vector((0, v.co.y, v.co.z))
             if r.length > .0001:
                 grip = 1 - smooth(.014, .021, abs(v.co.x))
@@ -212,7 +212,7 @@ def sculpt(name, skin, axis, wrist):
                                   ('Forearm', flex * (1 - twist)), ('Twist', flex * twist)):
                 if weight > .0001:
                     weights[groups[group]] = weight
-        flush = .19 * finger + .24 * thumb + .32 * contact
+        flush = .14 * finger + .17 * thumb + .25 * contact
         for group in DIGITS:
             for joint in ('1', '2', '3'):
                 delta = v.co - skin.parent.data.bones[group + joint].head_local
@@ -223,7 +223,7 @@ def sculpt(name, skin, axis, wrist):
             tan = .63 + .08 * arm
             if name == 'wind':
                 tan = 1 - .11 * arm
-            loop[pigment] = (max(.50, ao) * (1 - .29 * cuff - .35 * contact - .33 * fold), min(1, flush), tan, 1)
+            loop[pigment] = (max(.65, ao) * (1 - .29 * cuff - .26 * contact - .29 * fold), min(1, flush), tan, 1)
     # Relax the ridges from the original linear skinning, not UV seams.
     for _ in range(3):
         bmesh.ops.smooth_vert(bm, verts=bm.verts[:], factor=.39, use_axis_x=True, use_axis_y=True, use_axis_z=True)

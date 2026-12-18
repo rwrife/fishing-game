@@ -1,8 +1,6 @@
 extends Node
 
 const CLIPS := {
-	"creek": preload("res://audio/creek.ogg"),
-	"riffles": preload("res://audio/riffles.ogg"),
 	"insects": preload("res://audio/insects.ogg"),
 	"rain": preload("res://audio/rain.ogg"),
 	"reel": preload("res://audio/reel.ogg"),
@@ -16,6 +14,8 @@ const BIRDS := [preload("res://audio/warbler.ogg"), preload("res://audio/wren.og
 const FROGS := [preload("res://audio/bullfrog.ogg"), preload("res://audio/chorus.ogg")]
 
 var players := {}
+var current := AudioStreamPlayer3D.new()
+var riffles := AudioStreamPlayer3D.new()
 var bird := AudioStreamPlayer3D.new()
 var frog := AudioStreamPlayer3D.new()
 var bird_in := 2.1
@@ -26,7 +26,7 @@ func _ready() -> void:
 	for key in CLIPS:
 		var player := AudioStreamPlayer.new()
 		var clip: AudioStreamOggVorbis = CLIPS[key]
-		clip.loop = key in ["rain", "creek", "reel", "riffles", "insects"]
+		clip.loop = key in ["rain", "reel", "insects"]
 		player.stream = clip
 		add_child(player)
 		players[key] = player
@@ -34,15 +34,33 @@ func _ready() -> void:
 		voice.unit_size = 8.0
 		voice.panning_strength = 0.72
 		add_child(voice)
-	play("creek", -11)
-	play("riffles", -10)
+	flow(current, preload("res://audio/creek.ogg"), Vector3(-16.7, 0.1, -3.4), -15)
+	flow(riffles, preload("res://audio/riffles.ogg"), Vector3(-6.8, 0.1, -5.6), -17)
 	play("insects", -10)
 
 
-func ambience(dt: float, weather: Vector3, yaw: float) -> void:
+func flow(source: AudioStreamPlayer3D, clip: AudioStreamOggVorbis, point: Vector3, volume: float) -> void:
+	clip.loop = true
+	source.stream = clip
+	source.position = point
+	source.unit_size = point.length()
+	source.volume_db = volume
+	source.panning_strength = 0.85
+	source.playback_type = AudioServer.PLAYBACK_TYPE_STREAM
+	add_child(source)
+	source.play()
+
+
+func ambience(dt: float, weather: Vector3, listener: Camera3D) -> void:
 	var dusk := weather.z
 	var rain := weather.y
-	players.riffles.volume_db = lerpf(-7.0, -18.0, smoothstep(-60, 70, yaw)) + rain * 2.0
+	# Stereo panning alone cannot distinguish a source behind the listener.
+	for source in [current, riffles]:
+		var bearing := listener.global_position.direction_to(source.global_position)
+		var behind := smoothstep(-0.16, 0.89, listener.global_basis.z.dot(bearing))
+		var level := (-15.0 if source == current else -17.0) - 6.0 * behind - 2.0 * rain
+		source.volume_db = lerpf(source.volume_db, level, 1.0 - exp(-dt * 2.3))
+		source.attenuation_filter_cutoff_hz = lerpf(8800, 2650, behind)
 	players.insects.volume_db = -11.0 + 6.0 * dusk - 12.0 * rain
 	bird_in -= dt * (1.0 + weather.x * 0.45 - 0.87 * rain - 0.48 * dusk)
 	frog_in -= dt * (1.0 + 1.02 * dusk + 0.69 * rain)

@@ -279,9 +279,9 @@ func _process(delta: float) -> void:
 	tint = Color.WHITE.lerp(Color("9cadc5"), weather.y).lerp(Color("ffd298"), weather.z).lerp(Color("dbe6ee"), weather.x * 0.55)
 	$Sun.light_color = tint
 	var winding := game.held and game.state in [S.FIGHT, S.DRIFT]
-	sounds.ambience(dt, weather, game.yaw)
 	sounds.mix_loops(winding, weather.y, game.tension if game.state == S.FIGHT else 0.0)
 	update_camera(dt)
+	sounds.ambience(dt, weather, camera)
 	water_point = Geo.polar(deg_to_rad(game.line_yaw()), game.distance)
 	creek.animate(self, water_point, splash_point)
 	for spray in sprays: spray.animate(clock, tint)
@@ -309,8 +309,9 @@ func update_camera(dt: float) -> void:
 			follow.z = 0.061 * run - steering * 0.035
 			focus = 0.06 + 0.055 * game.tension
 		S.LAND:
-			kick = 14.0 * cos(game.age * 4.0)
-			follow = Vector3(0.09, -0.087, -0.049) * cos(game.age * 2.2)
+			var lift := 1.0 - smoothstep(0.64, Tackle.ROD_AWAY, game.age)
+			kick = 14.0 * cos(game.age * 4.0) * lift
+			follow = Vector3(0.09, -0.087, -0.049) * cos(game.age * 2.2) * lift
 		S.SHOW: focus = 0.05
 	lean = lean.lerp(follow, 1.0 - exp(-dt * 5.6))
 	pitch = 3.3 * sin(clock * 1.7) + kick
