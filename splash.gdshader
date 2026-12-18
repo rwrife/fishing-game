@@ -54,6 +54,7 @@ void vertex() {
 		vec3 across = normalize(cross(velocity, eye) + vec3(0.00001));
 		vec3 along = cross(eye, across);
 		float width = (0.006 + 0.018 * size * size) * speed;
+		width *= 1.0 + 0.54 * smoothstep(6.0, 18.0, length(CAMERA_POSITION_WORLD - MODEL_MATRIX[3].xyz));
 		float streak = width + length(velocity) * mix(0.022, 0.002, smoothstep(0.0, 0.17, dt));
 		VERTEX = pos + across * VERTEX.x * width + along * VERTEX.y * streak;
 		opacity = smoothstep(0.0, 0.013, pos.y) * (0.53 + 0.44 * sparkle);

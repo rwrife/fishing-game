@@ -86,15 +86,15 @@ func animate(clock: float, resting: bool) -> void:
 	var kick := pow(0.5 + 0.5 * sin(cycle), 9.0) * (0.72 + 0.28 * sin(2.93 * t))
 	var recoil := pow(0.5 + 0.5 * sin(cycle - 1.42), 13.0) * maxf(0.0, sin(2.93 * t - 0.92))
 	var pulse := kick + 0.59 * recoil
-	var effort := 0.018 + 0.53 * pulse if resting else 0.95 + 0.28 * sin(4.1 * clock)
+	var effort := 0.06 + 0.72 * pulse if resting else 0.95 + 0.28 * sin(4.1 * clock)
 	for i in SPINE.size():
 		var wave := phase - 0.75 * i
 		var flex: float = effort * BEND[i]
-		var pitch := 0.27 * flex * sin(wave * 0.71)
+		var pitch := (0.32 + 0.21 * kick) * flex * sin(wave * 0.71)
 		if resting:
 			# The hands steady the belly; the free tail hangs, snaps and settles.
 			flex *= smoothstep(-1.0, 3.0, i)
-			pitch = smoothstep(1.0, 4.0, i) * (0.023 + 0.68 * flex * cos(wave - 0.43))
+			pitch = smoothstep(1.0, 4.0, i) * (0.026 + 0.87 * flex * cos(wave - 0.43))
 		_bend(SPINE[i], flex * sin(wave), pitch, 0.21 * flex * cos(wave))
 	var gape := 0.5 + 0.5 * sin(breath)
 	var flare := 0.5 + 0.5 * sin(breath - 1.18) + 0.28 * kick
@@ -108,6 +108,6 @@ func animate(clock: float, resting: bool) -> void:
 	_bend(&"PectoralR", -fan * (0.93 + right), 0.11 * right - 0.17 * recoil, -0.08 * flare)
 	_bend(&"PelvicL", fan * (0.6 + sin(phase * 0.56)), 0.08 * right + 0.12 * kick)
 	_bend(&"PelvicR", -fan * (0.6 + cos(phase * 0.48)), 0.09 * left - 0.1 * recoil)
-	_bend(&"Dorsal", 0.0, 0.044 * cos(breath) - 0.075 * kick, fan * sin(phase - 1.0))
-	_bend(&"Soft", 0.0, 0.05 * sin(beat * 0.31) - 0.08 * recoil, fan * sin(phase - 2.4))
+	_bend(&"Dorsal", 0.0, 0.044 * cos(breath) + 0.24 * kick, fan * sin(phase - 1.0))
+	_bend(&"Soft", 0.0, 0.05 * sin(beat * 0.31) + 0.19 * recoil, fan * sin(phase - 2.4))
 	_bend(&"Anal", 0.0, -0.06 * cos(breath - 1.8), -fan * sin(phase - 2.9))

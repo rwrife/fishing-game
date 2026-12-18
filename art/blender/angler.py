@@ -13,14 +13,135 @@ from tempfile import TemporaryDirectory
 import bmesh
 import bpy
 from mathutils import Quaternion, Vector
+from mathutils.bvhtree import BVHTree
 
 ART = Path(__file__).resolve().parents[1]
 Z = Vector((0, 0, 1))
+X = Vector((1, 0, 0))
+Y = Vector((0, -1, 0))
+DIGITS = ('Thumb', 'Index', 'Middle', 'Ring', 'Pinky')
+
+# Flexion at each knuckle in degrees, relative to the previous phalanx.
+# X bends around the crank spindle, -Y around the rod, Z across the palm.
+FLEX = {
+    'wind': {
+        'Thumb': ((-1, 0, 0), (0, 0, -2), (-2, 3, 1)),
+        'Index': ((-2, 10, 1), (5, 0, -3), (21, 4, 0)),
+        'Middle': ((1, -12, 0), (-22, 3, -2), (-9, 0, 0)),
+        'Ring': ((-9, -5, 0), (-25, 0, -3), (-12, 0, 4)),
+        'Pinky': ((-18, -9, 0), (-15, 0, 0), (-6, 0, 5)),
+    },
+    'grasp': {
+        'Middle': ((0, -2, 0), (0, -2, 0), (0, -4, 1)),
+        'Ring': ((0, -2, 0), (0, -1, 0), (0, -4, 0)),
+        'Pinky': ((0, -3, 1), (0, -1, 0), (0, -2, 0)),
+    },
+    'pinch': {
+        'Thumb': ((0, 1, -3), (0, 4, -3), (0, -10, 16)),
+        'Index': ((0, 5, 9), (0, 9, -2), (0, 18, -2)),
+        'Middle': ((0, 4, 2), (0, 10, -4), (0, 16, 3)),
+        'Ring': ((0, 3, 0), (0, 10, 0), (0, 11, 2)),
+        'Pinky': ((0, 1, -2), (0, 11, -1), (0, 7, 5)),
+    },
+    'support': {
+        'Thumb': ((6, -12, 2), (2, -6, 0), (-17, -10, 0)),
+        'Index': ((-5, 0, -2), (13, 0, 2), (16, 0, 3)),
+        'Middle': ((-4, 0, 1), (12, 0, 3), (11, 0, 1)),
+        'Ring': ((0, 0, 5), (8, 0, 3), (8, 0, 7)),
+        'Pinky': ((8, 13, 1), (12, 6, 3), (7, 2, 4)),
+    },
+}
 
 
 def smooth(low, high, x):
     t = max(0, min(1, (x - low) / (high - low)))
     return t * t * (3 - 2 * t)
+
+
+def articulate(name, skin):
+    rig = skin.parent
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.object.mode_set(mode='EDIT')
+    bones = rig.data.edit_bones
+    transforms = {}
+    for digit, angles in FLEX[name].items():
+        rotation = Quaternion()
+        delta = Vector()
+        for j, angle in enumerate(angles, 1):
+            bone = bones[digit + str(j)]
+            origin = bone.head.copy()
+            joint = rotation @ origin + delta
+            for axis, value in zip((X, Y, Z), angle):
+                rotation = Quaternion(axis, math.radians(value)) @ rotation
+            delta = joint - rotation @ origin
+            transforms[skin.vertex_groups[bone.name].index] = (rotation, delta)
+            bone.translate(joint - origin)
+    # Seat the lip between opposing pads. Roll the winding hand about the
+    # paddle itself, leaving its axle and the first-person arm solver intact.
+    offset = Vector((-.014, 0, .002)) if name == 'pinch' else Vector()
+    roll = Quaternion(X, math.radians(-12 if name == 'wind' else 0))
+    for bone in bones:
+        bone.translate(roll @ bone.head + offset - bone.head)
+    bpy.ops.object.mode_set(mode='OBJECT')
+    for v in skin.data.vertices:
+        p = v.co.copy()
+        for weight in v.groups:
+            if weight.group in transforms:
+                q, d = transforms[weight.group]
+                v.co += (q @ p + d - p) * weight.weight
+        v.co = roll @ v.co + offset
+    skin.data.update()
+
+
+def knuckles(bones, v, weights, groups):
+    """Dorsal tendons, metacarpal heads and the two folds at a flexed PIP."""
+    relief = 0
+    fold = 0
+    for name in DIGITS[1:]:
+        mcp, pip, dip = (bones[name + joint].head_local for joint in '123')
+        forward = (pip - mcp).normalized()
+        arch = (forward - (dip - pip).normalized()).normalized()
+        outward = max(0, v.normal.dot(arch))
+        to_joint = v.co - pip
+        across = to_joint.dot(arch.cross(X).normalized())
+        joint = math.exp(-(to_joint.length_squared / .00014))
+        head = math.exp(-((v.co - mcp).length_squared / .00028))
+        relief += .0024 * head + .0012 * joint
+        if weights.get(groups[name + '1'], 0) + weights.get(groups[name + '2'], 0) > .3:
+            crease = math.exp(-((across - .0015) / .00115) ** 2) + .6 * math.exp(-((across + .002) / .001) ** 2)
+            fold += crease * outward * joint
+        base = v.co - mcp
+        toward_wrist = (bones['Palm'].head_local - mcp).normalized()
+        d = base.dot(toward_wrist)
+        if 0 < d < .075:
+            ridge = math.exp(-((base.dot(toward_wrist.cross(Z).normalized())) / .004) ** 2)
+            relief += .00125 * ridge * math.sin(math.pi * d / .075) * max(0, v.normal.z)
+    v.co += v.normal * (relief - .001 * fold)
+    return fold
+
+
+def contact_shadows(bm, pigment, wrist, axis):
+    # Local occlusion in the finger webs and palm creases is too small for
+    # the river's directional shadow map. Bake it on the final posed skin.
+    bm.normal_update()
+    tree = BVHTree.FromBMesh(bm)
+    rays = []
+    for i in range(40):
+        z = math.sqrt((i + .5) / 40)
+        r = math.sqrt(1 - z * z)
+        rays.append(Vector((r * math.cos(2.4 * i), r * math.sin(2.4 * i), z)))
+    for v in bm.verts:
+        if (v.co - wrist).dot(axis) > .025:
+            continue
+        direction = Z.rotation_difference(v.normal)
+        origin = v.co + .0002 * v.normal
+        shade = 0
+        for ray in rays:
+            depth = tree.ray_cast(origin, direction @ ray, .028)[3]
+            if depth is not None:
+                shade += 1 - smooth(.004, .028, depth)
+        for loop in v.link_loops:
+            loop[pigment][0] *= 1 - .76 * shade / len(rays)
 
 
 def sculpt(name, skin, axis, wrist):
@@ -49,18 +170,31 @@ def sculpt(name, skin, axis, wrist):
         thumb = sum(weights.get(groups['Thumb' + str(i)], 0) for i in range(1, 4))
         finger = max(0, 1 - arm - thumb - weights.get(groups['Palm'], 0))
         # Restore the pads, metacarpal arch and thenar eminence lost in posing.
-        v.co += v.normal * (.0008 * finger + .0018 * thumb + .0014 * weights.get(groups['Palm'], 0))
+        v.co += v.normal * (.00035 * finger + .0015 * thumb + .0014 * weights.get(groups['Palm'], 0))
+        contact = 0
+        fold = 0
         if name == 'grasp':
             # Bring the thumb pad onto the spool; wrap the last phalanges
             # around the cork instead of letting them sink into it.
             v.co += Vector((-.004, .0025, -.001)) * weights.get(groups['Thumb3'], 0)
             radius = Vector((v.co.x, 0, v.co.z))
             if radius.length > .001 and v.co.y < -.016:
-                v.co += radius.normalized() * max(0, .0161 - radius.length) * finger
+                contact = (1 - smooth(.016, .023, radius.length)) * finger
+                v.co += radius.normalized() * max(0, .0164 - radius.length) * finger
+            spool = Vector((0, v.co.y + .008, v.co.z - .032))
+            contact += thumb * (1 - smooth(.017, .024, spool.length))
         if name == 'wind':
+            if along < -.008:
+                fold = knuckles(skin.parent.data.bones, v, weights, groups)
             r = Vector((0, v.co.y, v.co.z))
-            if .0001 < r.length < .011 and -.013 < v.co.x < .019:
-                v.co += r.normalized() * (.011 - r.length) * (thumb + finger)
+            if r.length > .0001:
+                grip = 1 - smooth(.014, .021, abs(v.co.x))
+                contact = grip * (1 - smooth(.011, .02, r.length))
+                v.co += r.normalized() * max(0, .0112 - r.length) * grip
+        if name == 'pinch':
+            contact = 1 - smooth(.012, .031, v.co.length)
+        if name == 'support':
+            contact = (1 - smooth(.035, .072, abs(v.co.x))) * smooth(-.032, .002, v.co.z) * (1 - thumb * .68)
         # Repose each arm around the carpus. Widen the wrist, build up the
         # brachioradialis on the radial side and ease into the elbow taper.
         if along > -.062:
@@ -78,15 +212,18 @@ def sculpt(name, skin, axis, wrist):
                                   ('Forearm', flex * (1 - twist)), ('Twist', flex * twist)):
                 if weight > .0001:
                     weights[groups[group]] = weight
-        flush = .16 * finger + .28 * thumb
-        for group in ('Thumb', 'Index', 'Middle', 'Ring', 'Pinky'):
-            for joint in ('2', '3'):
+        flush = .19 * finger + .24 * thumb + .32 * contact
+        for group in DIGITS:
+            for joint in ('1', '2', '3'):
                 delta = v.co - skin.parent.data.bones[group + joint].head_local
-                flush += .47 * math.exp(-delta.length_squared / .00018)
+                flush += .68 * math.exp(-delta.length_squared / .00019)
         for loop in v.link_loops:
             ao = loop[pigment][0]
             cuff = smooth(.164, .192, along)
-            loop[pigment] = (max(.45, ao) * (1 - .29 * cuff), min(1, flush), .6 + .4 * arm, 1)
+            tan = .63 + .08 * arm
+            if name == 'wind':
+                tan = 1 - .11 * arm
+            loop[pigment] = (max(.50, ao) * (1 - .29 * cuff - .35 * contact - .33 * fold), min(1, flush), tan, 1)
     # Relax the ridges from the original linear skinning, not UV seams.
     for _ in range(3):
         bmesh.ops.smooth_vert(bm, verts=bm.verts[:], factor=.39, use_axis_x=True, use_axis_y=True, use_axis_z=True)
@@ -94,6 +231,7 @@ def sculpt(name, skin, axis, wrist):
         f.smooth = True
     for edge in bm.edges:
         edge.smooth = True
+    contact_shadows(bm, pigment, wrist, axis)
     bm.to_mesh(mesh)
     bm.free()
     mesh.update()
@@ -161,6 +299,7 @@ def build(name, original):
     bpy.ops.import_scene.gltf(filepath=str(original), bone_heuristic='BLENDER', merge_vertices=True)
     skin = bpy.data.objects['skin']
     rig = skin.parent
+    articulate(name, skin)
     bones = rig.data.bones
     wrist = bones['Palm'].head_local.copy()
     axis = Vector({

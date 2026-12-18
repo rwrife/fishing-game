@@ -18,10 +18,10 @@ void fragment() {
 	vec3 base = OUTPUT_IS_SRGB ? COLOR.rgb : pow(COLOR.rgb, vec3(2.2));
 	if (finish == 0) {
 		ALBEDO = base;
-		ROUGHNESS = 0.26;
+		ROUGHNESS = 0.34;
 		METALLIC = 0.47;
-		CLEARCOAT = 0.85;
-		CLEARCOAT_ROUGHNESS = 0.19;
+		CLEARCOAT = 0.63;
+		CLEARCOAT_ROUGHNESS = 0.28;
 	} else if (finish == 1) {
 		float ring = floor(mm.z / 9.5);
 		float pits = grain(mm * vec3(0.3, 0.3, 1.4));

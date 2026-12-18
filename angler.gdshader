@@ -39,14 +39,15 @@ void fragment() {
 		float pores = texture(twill, UV * 6.0).r;
 		skin *= vec3(1.0) - vec3(0.22, 0.29, 0.35) * pigment;
 		skin *= 0.935 + 0.11 * pores;
-		float occlusion = mix(0.27, 1.0, COLOR.r);
+		float occlusion = mix(0.22, 1.0, COLOR.r);
 		// Blood flow at flexed knuckles and compression around the grip.
-		vec3 flush = mix(vec3(1.0), vec3(1.05, 0.86, 0.78), COLOR.g);
-		ALBEDO = skin * occlusion * flush * vec3(0.79, 0.84, 0.9);
+		vec3 flush = mix(vec3(1.0), vec3(1.02, 0.79, 0.71), COLOR.g);
+		vec3 tan = mix(vec3(1.0), vec3(0.82, 0.74, 0.68), smoothstep(0.71, 1.0, COLOR.b));
+		ALBEDO = skin * occlusion * flush * tan * vec3(0.79, 0.84, 0.9);
 		NORMAL_MAP = texture(skin_normal, UV).rgb;
-		NORMAL_MAP_DEPTH = 0.66;
-		BACKLIGHT = vec3(0.11, 0.048, 0.029) * occlusion;
+		NORMAL_MAP_DEPTH = 0.78;
+		BACKLIGHT = vec3(0.085, 0.038, 0.023) * occlusion;
 		ROUGHNESS = clamp(surface.r - 0.14, 0.44, 0.78);
-		SPECULAR = 0.21 + 0.16 * surface.g;
+		SPECULAR = (0.19 + 0.15 * surface.g) * occlusion;
 	}
 }
