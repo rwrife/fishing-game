@@ -47,6 +47,27 @@ func action_center() -> Vector2:
 	return Vector2(TOUCH_ACTION.x + margin, height * 0.54)
 
 
+func tilt_rect() -> Rect2:
+	if narrow:
+		return Rect2(Vector2(720, height) - Vector2(253, 393) * ui_scale, Vector2(506, 76) * ui_scale)
+	return Rect2(488, 716, 465, 70)
+
+
+func draw_tilt() -> void:
+	if not river.mobile or not river.paused: return
+	var rect := tilt_rect()
+	var scale_factor := ui_scale if narrow else 1.0
+	rect = Rect2(rect.position / scale_factor, rect.size / scale_factor)
+	var label := "TILT STEERING: OFF"
+	if river.tilt.enabled:
+		label = "TILT STEERING: ON" if river.tilt.active else "TILT: WAITING..."
+	elif river.tilt.unavailable:
+		label = "TILT UNAVAILABLE / RETRY"
+	tab(rect, INK)
+	var p := rect.get_center()
+	text(label, p.x, p.y + 11, 32, LIME, BOLD, HORIZONTAL_ALIGNMENT_CENTER)
+
+
 func bait_rect() -> Rect2:
 	return LURE.grow_individual(0, 16, 57, 0) if river.mobile else LURE
 
@@ -170,7 +191,7 @@ func draw_help() -> void:
 		["CAST", "Hold CAST for distance. Release to throw." if river.mobile else "Aim, hold left click, then release in gold. Or hold Space."],
 		["HOOK", "When STRIKE flashes, tap again to set the hook."],
 		["REEL", "Release to lower tension. Reel again in gold for a boost."],
-		["COUNTER", "Swipe against runs while reeling." if river.mobile else "Steer against runs with A / D while reeling."],
+		["COUNTER", "Drag REEL left or right, or enable tilt in Pause." if river.mobile else "Steer against runs with A / D while reeling."],
 		["TACTICS", "Tap the lure or weather to switch." if river.mobile else "1–3: lure     W: weather     H: HUD     F: fullscreen"],
 		["THE POINT", "River on the left, current seam ahead, lake on the right."],
 	]
@@ -181,6 +202,7 @@ func draw_help() -> void:
 	tab(RESUME, LIME)
 	center("GOT IT" if river.guide else "RESUME", 603, 35, DARK, DISPLAY)
 	if not river.guide: center("Return to title", 681, 24)
+	draw_tilt()
 
 
 func draw_game() -> void:
@@ -232,7 +254,8 @@ func draw_game() -> void:
 		prompt(game.result.to_upper(), HOT)
 	if river.mobile and state in [S.READY, S.LOAD, S.DRIFT, S.BITE, S.FIGHT]:
 		draw_action(action_center())
-		if state == S.FIGHT: text("<    SWIPE    >", 91 - margin, 622, 32, Color.WHITE, BOLD)
+		if state == S.FIGHT:
+			text("<  TILT OR DRAG REEL  >" if river.tilt.active else "<  DRAG REEL  >", 91 - margin, height - 188, 32, Color.WHITE, BOLD)
 
 
 func drift_prompt() -> String:
@@ -381,9 +404,10 @@ func draw_portrait() -> void:
 		if river.guide or river.paused:
 			draw_rect(Rect2(0, 0, w, h), Color("051612e4"))
 			text("HOW TO PLAY" if river.guide else "PAUSED", mid, h * 0.23, 82, LIME, DISPLAY, HORIZONTAL_ALIGNMENT_CENTER)
-			var steps := ["River left, seam ahead, lake right.", "Swipe the water to aim.", "Hold CAST for distance, release to throw.", "Tap on STRIKE to set the hook.", "Reel again in gold for a boost.", "Swipe against a run with your other hand.", "Tap the lure or weather to switch."]
+			var steps := ["River left, seam ahead, lake right.", "Swipe the water to aim.", "Hold CAST for distance, release to throw.", "Tap on STRIKE to set the hook.", "Reel again in gold for a boost.", "Drag REEL sideways or enable tilt in Pause.", "Tap the lure or weather to switch."]
 			for i in steps.size():
-				text(steps[i], mid, h * 0.35 + i * 71, 32, Color.WHITE, BODY, HORIZONTAL_ALIGNMENT_CENTER)
+				text(steps[i], mid, h * 0.32 + i * minf(71, (h * 0.68 - 430) / 6), 32, Color.WHITE, BODY, HORIZONTAL_ALIGNMENT_CENTER)
+			draw_tilt()
 		else:
 			fade(Rect2(0, 0, w, h * 0.61), Color("021512ef"), Color("02151200"), true)
 			fade(Rect2(0, h - 420, w, 420), Color("02151200"), Color("021512ee"), true)

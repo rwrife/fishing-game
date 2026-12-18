@@ -342,6 +342,7 @@ func update(delta: float, steer: float) -> void:
 
 func fight(delta: float, steer: float) -> void:
 	fighting_time += delta
+	var long_line := smoothstep(7.0, 24.0, distance)
 	if not held:
 		released_for += delta
 		boost = 0.0
@@ -350,11 +351,11 @@ func fight(delta: float, steer: float) -> void:
 		if absf(fish_yaw) > 70:
 			surge_side = -signf(fish_yaw)
 		run = rng.randf_range(0.85, 1.5)
-		next_run = age + run + rng.randf_range(1.55, 2.4)
+		next_run = age + run + rng.randf_range(1.55, 2.4) * (1.0 - 0.28 * long_line)
 		event.emit("run")
 	run = maxf(0.0, run - delta)
 	countering = run > 0 and steer * surge_side < -0.2
-	var pull := 0.29 + 0.026 * weight
+	var pull := 0.29 + 0.026 * weight + 0.085 * long_line
 	var heading := fish_yaw
 	if run > 0:
 		pull += 0.13 if countering else 0.52
@@ -377,10 +378,10 @@ func fight(delta: float, steer: float) -> void:
 		control_time += delta
 	if held:
 		var retrieve := 4.65 + 3.35 * boost_strength() if controlled else 1.15
-		distance -= delta * retrieve / (1.0 + weight * 0.16)
+		distance -= delta * retrieve / (1.0 + weight * 0.16 + long_line * 0.46)
 		boost = maxf(0.0, boost - delta)
 	if run > 0 and not countering:
-		distance = minf(reach(fish_yaw), distance + delta * 0.96)
+		distance = minf(reach(fish_yaw), distance + delta * (0.96 + 0.57 * long_line))
 	if distance <= LANDING_DISTANCE:
 		distance = LANDING_DISTANCE
 		enter(State.LAND)
