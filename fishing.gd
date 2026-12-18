@@ -32,7 +32,7 @@ const GRAVEL_APRON := 4.0
 const MIN_DEPTH := 0.38
 const SNAG_YAW := 65.0
 const SNAG_DISTANCE := 15.0
-const BITE_WINDOW := 1.45
+const BITE_WINDOW := 1.70
 const SAFE_LOW := 0.27
 const SAFE_HIGH := 0.76
 const BOOST_LOW := 0.31
@@ -290,7 +290,7 @@ func resolve_bite() -> void:
 	# One opportunity per cast, independent of frame rate and time left waiting.
 	# Use the best local match so a crowded habitat doesn't get extra rolls.
 	var quality := smoothstep(0.10, 1.0, best)
-	if rng.randf() >= lerpf(0.25, 0.50, quality):
+	if rng.randf() >= lerpf(0.30, 0.50, quality):
 		result = "No bite / cast again"
 		enter(State.LOST)
 		return
@@ -383,7 +383,7 @@ func fight(delta: float, steer: float) -> void:
 	tension = clampf(tension + delta * (pull - (0.02 if held else 0.72)), 0.0, 1.0)
 	if tension <= 0.01 or tension >= 0.99:
 		danger += delta
-		if danger >= 0.48:
+		if danger >= 0.60:
 			lose("Line snapped" if tension > 0.5 else "Hook came loose")
 			return
 	else:

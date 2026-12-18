@@ -12,11 +12,11 @@ The original comparison follows a cast from start to catch: reference footage on
 
 ## Fishing the point
 
-Cast a little upstream in the river: the current carries your lure past cover, then slows as it reaches the lake. The power meter shows the predicted landing distance and the local limit: 8 m near the timber, up to 12 m straight upriver, 14 m at the seam and 24 m on the lake. An orange meter indicates shallow water.
+Cast a little upstream in the river: the current carries your lure past cover, then slows as it reaches the lake. The power meter shows the predicted landing distance and the local limit: about 26 ft near the timber, 39 ft straight upriver, 46 ft at the seam and 79 ft on the lake. An orange meter indicates shallow water.
 
 With a mouse, point at the water and hold the left button. The ring marks your target and the white marker sweeps back and forth. **Release in the gold band** to hit the ring. Less power lands short; more power casts beyond it. You can adjust your aim while charging. At either camera stop, point at the water beyond the center of the view to cast out to the edge. On touchscreens, tap there with your aiming finger.
 
-On the lake, aim beside the mossy stumps about 15 m out. Timber-loving fish feed here too. Only minnows swim in the very shallow water around your feet. If **Too shallow** appears, reel in and cast farther out.
+On the lake, aim beside the mossy stumps about 49 ft out. Timber-loving fish feed here too. Only minnows swim in the very shallow water around your feet. If **Too shallow** appears, reel in and cast farther out.
 
 Listen in stereo to hear the upstream channel and the riffles by the rocks as you turn. Birds call from the trees, frogs answer near the bank, and water striders leave small ripples. An occasional bass may jump for an insect on the lake. These wild rises are separate from strikes on your line.
 
@@ -52,17 +52,17 @@ When **Strike** flashes, press again to set the hook. Reel in short bursts to ke
 
 Fish farther out pull harder, run more frequently and take more line if you don't counter. Resistance eases as you reel them closer. On a phone, hold **Reel** and slide your thumb left or right, or turn on **Pause → Tilt steering** and lean the phone to counter a run. Allow motion access if prompted. Touch stays available if the sensor is unavailable or permission is denied.
 
-Each cast gets **one chance at a bite** after the lure spends enough time in fishable water. Odds range from 25% for a poor match to 50% for an ideal one. The lure panel suggests a bait or target species as you aim. The fish respond to where the lure has drifted and the weather at the time of the bite. A blank cast doesn't break your streak. Once a fish strikes, hooking and landing it are up to you.
+Each cast gets **one chance at a bite** after the lure spends enough time in fishable water. Odds range from 30% for a poor match to 50% for an ideal one. The lure panel suggests a bait or target species as you aim. The fish respond to where the lure has drifted and the weather at the time of the bite. A blank cast doesn't break your streak. Once a fish strikes, you have 1.7 seconds to set the hook.
 
 | Target | Length | Lure | Preferred water and range | Conditions |
 | --- | --- | --- | --- | --- |
-| Largemouth bass | 23–56 cm | Craw jig | River timber or mossy stumps, 6–16 m | Clear or golden hour |
-| Smallmouth bass | 21–49 cm | Silver minnow | Current seam, 6–10 m | Morning mist |
-| Spotted bass | 20–44 cm | Firetail spinner | Open lake, 16–24 m | Rain |
-| Yellow perch | 16–36 cm | Silver minnow | Open lake, 7–13 m | Clear |
-| Bluegill | 14–29 cm | Firetail spinner | River timber, 4.5–6 m | Clear |
-| Rainbow trout | 25–61 cm | Firetail spinner | Current seam, 10–14 m | Morning mist or rain |
-| Black crappie | 18–39 cm | Silver minnow | Mossy stumps, 12–18 m | Golden hour |
+| Largemouth bass | 9.1–22.0 in | Craw jig | River timber or mossy stumps, 20–52 ft | Clear or golden hour |
+| Smallmouth bass | 8.3–19.3 in | Silver minnow | Current seam, 20–33 ft | Morning mist |
+| Spotted bass | 7.9–17.3 in | Firetail spinner | Open lake, 52–79 ft | Rain |
+| Yellow perch | 6.3–14.2 in | Silver minnow | Open lake, 23–43 ft | Clear |
+| Bluegill | 5.5–11.4 in | Firetail spinner | River timber, 15–20 ft | Clear |
+| Rainbow trout | 9.8–24.0 in | Firetail spinner | Current seam, 33–46 ft | Morning mist or rain |
+| Black crappie | 7.1–15.4 in | Silver minnow | Mossy stumps, 39–59 ft | Golden hour |
 
 These combinations improve the odds but don't guarantee a bite. Weather also cycles between casts.
 
