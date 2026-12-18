@@ -2,7 +2,7 @@
 Optional: append -- trout perch to rebuild only those species.
 Coordinates below are in fish lengths, Godot axes. Export converts Blender Z-up.
 """
-from math import asin, cos, pi, sin, sqrt
+from math import asin, cos, exp, hypot, pi, sin, sqrt
 from pathlib import Path
 import sys
 
@@ -50,13 +50,13 @@ PROFILES = {
 }
 # Gill edge, orbit centre and radius, orbital compression, tail span and fork.
 HEADS = [
-    (.674, .859, .035, .021, .84, .118, .027),
-    (.695, .883, .039, .022, .96, .129, .04),
-    (.703, .867, .04, .02, .90, .117, .032),
-    (.725, .848, .038, .027, .94, .129, .069),
-    (.715, .843, .059, .029, .91, .14, .06),
-    (.768, .893, .023, .0175, .82, .101, .023),
-    (.682, .846, .052, .033, 1, .139, .049),
+    (.674, .854, .033, .0225, .94, .118, .027),
+    (.695, .875, .043, .024, .98, .129, .04),
+    (.703, .869, .037, .0215, .92, .117, .032),
+    (.725, .849, .032, .0285, .98, .129, .069),
+    (.715, .84, .057, .03, .96, .14, .06),
+    (.768, .898, .022, .018, .93, .101, .023),
+    (.682, .853, .041, .034, 1, .139, .049),
 ]
 # Hinge position, depth, premaxilla rise, jaw slope, bow, lower lip setback.
 JAWS = [
@@ -110,6 +110,17 @@ def surface(x, y):
     top, bottom, w = section(x)
     s = 2*(y+bottom)/(top+bottom)-1
     return w*max(0, 1-s*s)**.46, (x, .3125-.61*asin(max(-1, min(1, s)))/pi)
+
+
+def brow(x, y):
+    # Sculpt the orbit into the skull itself. Fade to the natural cheek plane
+    # instead of terminating a separate socket mesh at a visible circular seam.
+    c = (x-ex)/er
+    s = (y-ey)/(er*compression)
+    r = hypot(c, s)
+    hood = clamp(.45+.63*s-.16*c)
+    ridge = exp(-((r-1.10)/.33)**2)*(.079+.167*hood)
+    return er*(ridge+.068*exp(-((r-1.31)/.65)**2)*hood)
 
 
 def grid(nx, ny, sample, reverse=False, fin=False):
@@ -170,9 +181,11 @@ def trunk(side):
         theta = lerp(-pi/2, split, v) if lower else lerp(split, pi/2, v)
         y = middle+height*sin(theta)
         z = width*max(0, cos(theta))**.92 * min(1, (.996-x)*1000)
+        if x > .74:
+            z += brow(x, y)*cos(theta)
         # Scalloped, tapering peduncle overlaps the base of the caudal rays.
         peduncle = clamp((.22-x)/.06)**2
-        x -= peduncle*(.026*cos(theta)**2+.007*cos(6*theta))
+        x -= peduncle*(.015*cos(theta)**2+.004*cos(6*theta))
         z *= 1-.8*peduncle
         y *= 1-.25*peduncle
         uv = (max(.148, x), .3125-.61*theta/pi)
@@ -186,7 +199,7 @@ def trunk(side):
         return (x, y, side*z), uv, weights
 
     for lower in (False, True):
-        grid(len(rings)-1, 10 if lower else 14, half, side < 0)
+        grid(len(rings)-1, 9 if lower else 17, half, side < 0)
 
     def throat(u, v):
         x = lerp(hinge, .996, u)
@@ -202,15 +215,15 @@ def trunk(side):
         x = lerp(hinge, .996, u)
         y, p = seam(x)
         z = surface(x, y)[0]
-        r = .004*(.43+.57*p) * (1-.35*setback/.012*(1-p**12))
+        r = .004*(.21+.79*p+.39*sin(pi*p)**2) * (1-.35*setback/.012*(1-p**12))
         angle = 2*pi*v
         mx = x + r*sin(angle)*p**16
-        my = y + (r+.23*rise)*cos(angle) - (gape(p)+.001 if lower else 0)
+        my = y + (r+.24*rise*p)*cos(angle) - (gape(p)+.001 if lower else 0)
         if lower:
             mx -= setback*p**9
         else:
             mx, my = muzzle(mx, my, p)
-        mz = (z + (r*sin(angle)+.001)*(1-p**16)) * min(1, (.996-x)*1000)
+        mz = (z + (r*sin(angle)+.001)*(1-p**16)-.004*(1-p)**7) * min(1, (.996-x)*1000)
         weights = blend('Head', 'Jaw', p*4) if lower else {'Head': 1}
         return (mx, my, side*mz), swatch(2 if lower else 5, u, v), weights
 
@@ -219,63 +232,73 @@ def trunk(side):
 
     # Overlapping maxilla, tapering back from the upper lip to the hinge.
     def maxilla(u, v):
-        x = lerp(hinge-(.009+.13*depth)*sin(v*pi), .985, u)
+        x = lerp(hinge-(.007+.13*depth)*sin(v*pi), .985, u)
         y, p = seam(x)
-        y += (.003+(.009+.24*depth)*v*(1-u)**1.65)-.004*(1-u)
-        z, uv = surface(x, y)
+        y += (.002+(.008+.27*depth)*v*(1-u)**1.65)-.007*(1-u)**4
+        z = surface(x, y)[0]+(.002+.05*depth)*sin(pi*v)**.7-.002*v**5-.001*(1-u)**4
         x, y = muzzle(x, y, p)
-        return (x, y, side*(z+.001+.006*sin(pi*v))), uv, {'Head': 1}
+        return (x, y, side*z), swatch(4, u, v), {'Head': 1}
     grid(24, 6, maxilla, side < 0)
 
 
 def face(side, suffix):
+    center = surface(ex, ey)[0]
+
     def orbit(c, s):
-        x = ex+er*(c-.1*s)
-        y = ey+er*(s*compression-.11*c)
-        return x, y, surface(x, y)[0]
+        x = ex+er*(c+.065*s)
+        y = ey+er*(s*compression-.053*c)
+        # Set the globe in its own plane, not a decal following the skull.
+        plane = center+er*(.12-.19*c-.13*s)
+        return x, y, lerp(plane, surface(x, y)[0], .25)
 
     def disc(u, v):
         # Keep the edge flush with the sloping face, bulge only the cornea.
         c, s = cos(v*2*pi), sin(v*2*pi)
         if nostril:
-            x, y = lerp(ex, .996, .61)+.0036*u*c, .013+rise*.92+.002*u*s
-            return (x, y, side*(surface(x, y)[0]+.0003+.001*sin(u*pi))), swatch(3), {'Head': 1}
+            x = lerp(ex, .996, .51+.089*nostril)+.0032*u*c
+            y = .009+rise*.74+.0018*u*s+.0007*u*c+.004*(2-nostril)
+            z = surface(x, y)[0]+.0001+.0013*sin(pi*u**3)
+            return (x, y, side*z), swatch(3, .5+.5*u*c, .5+.5*u*s), {'Head': 1}
         x, y, z = orbit(u*c, u*s)
         uv = ((104+101*u*c)/1536, (104-101*u*s)/1024)
-        z += .001+er*(.52*sqrt(1-u*u)+.08*u*c)
+        z += er*(.47*sqrt(1-u*u)+.075*(1-u**4))
         return (x, y, side*z), uv, {'Head': 1}
 
-    def socket(u, v):
-        c, s = cos(v*2*pi), sin(v*2*pi)
-        # Hooded bony brow, tapering into the cheek instead of a round bezel.
-        brow = max(0, s-.28*c)
-        radius = .98+u*(.48+.49*c*c)-.14*brow
-        x, y, z = orbit(radius*c, radius*s)
-        uv = surface(x, y)[1]
-        z += er*(.15+.31*brow)*(1-u)**1.5-.001*u
-        return (x, y, side*z), uv, {'Head': 1}
-
-    grid(6, 36, socket, side < 0)
-    for nostril in (False, True):
-        grid(4 if nostril else 10, 12 if nostril else 36, disc, side < 0)
+    for nostril in (0, 1, 2):
+        grid(4 if nostril else 9, 10 if nostril else 32, disc, side < 0)
 
     joint('Gill'+suffix, (gill+.098, .048, .054*side), (gill, -.02, .07*side))
 
     def plate(u, v):
         s = lerp(-.86, .82, v)
         arc = sin(pi*v)**.55
-        x = paint.operculum(gill, s, k) + (.107*u if not slit else -.0026*u)*arc
+        x = paint.operculum(gill, s, k) + (.127*u if not slit else -.0025*u)*arc
         top, bottom, w = section(x)
         y = lerp(-bottom, top, .5+.5*s)
         z, uv = surface(x, y)
         weight = (1-u)*arc**2
         if slit:
             uv = swatch(1, v, u)
-        offset = (.0002 if slit else -.0015) + (.004 if slit else .008)*weight
+            offset = -.0005+.006*weight
+        else:
+            groove = x-paint.preoperculum(gill, s)
+            ridge = .004*paint.spot(groove+.009, s, .013, .56)
+            ridge -= .002*paint.spot(groove, s, .005, .65)
+            offset = -.001+.007*weight+arc*(ridge+.003*sin(pi*u))*(1-u**3)
+            offset += brow(x, y)*sqrt(1-s*s)
         return (x, y, side*(z+offset)), uv, blend('Head', 'Gill'+suffix, weight)
 
     for slit in (True, False):
-        grid(3 if slit else 13, 34, plate, (side < 0) != slit)
+        grid(3 if slit else 16, 32, plate, (side < 0) != slit)
+
+    def axil(u, v):
+        c, s = cos(v*2*pi), sin(v*2*pi)
+        x, y = gill-.034+.025*u*c, -.027+u*(.02*s+.009*c)
+        z, uv = surface(x, y)
+        z += .0055*cos(.6*pi*u)+.002*sin(pi*u)*s
+        return (x, y, side*z), uv, spine(x)
+
+    grid(4, 16, axil, side < 0)
 
 
 def fin_uv(panel, u, v):
@@ -290,10 +313,12 @@ def ribs(u, v, panel):
 def tail(u, v):
     q = 2*u-1
     rim = fork*(1-(q*1.125)**2)**2 + .025*clamp((abs(q)-.89)/.11)**2
-    rim += .002*(1-cos(2*pi*u*counts[0]))*v
+    rim += (.002+.0014*sin(u*43+k))*(1-cos(2*pi*u*counts[0]))*v
+    rim += .005*(1-q*q)*sin(12*u+k)*(.5+.5*cos(q*pi))
     x = lerp(.205-.039*q*q, rim, v)
-    y = q*lerp(.025, span, v**.85)+.005*sin(pi*v) - q**5*.013*sin(2*pi*v)
-    z = .0027*ribs(u, v, 0)+.003*sin(4*pi*u)*v
+    y = q*lerp(.025, span, v**.89)+.005*sin(pi*v) - q**5*.013*sin(2*pi*v)
+    y += .006*q*q*sin(3*u+k)*v*v
+    z = .0037*ribs(u, v, 0)+.005*sin(4*pi*u)*v+.007*v*v*sin(8*u+k)
     return (x, y, z), fin_uv(0, u, v), spine(x)
 
 
@@ -320,20 +345,22 @@ def median(panel, name, spec):
     def sample(u, v):
         x = lerp(start, end, u)
         y = sign*(section(x)[int(sign < 0)]-.011)
+        trough = (1-abs(cos(pi*u*rays))) * (1+.23*sin(31*u+k))
         if panel == 1 and k != 5:
             h = (.25+.91*sin(pi*u**.61)**.8)*(1-.19*u)
-            h -= (.18+.08*(k == 3))*(1-abs(cos(pi*u*rays)))
+            h -= (.17+.09*(k == 3))*trough
         else:
             h = (.32+.83*sin(pi*u**.72)**.69)*(1-.55*u**4)
-            h -= .044*(1-abs(cos(pi*u*rays)))
+            h -= .047*trough
+        h *= 1+.048*sin(24*u+k)+.021*cos(57*u)
         if k == 5 and panel == 2:
             h = sin(pi*u)**.52
         # Keep the base skinned to adjacent vertebrae, not the fin hinge.
         weights = {bone: w*(1-v) for bone, w in spine(x).items()}
         weights[name] = v
-        x -= sweep*v*(.54+.66*u+.16*sin(pi*v))
+        x -= sweep*v*(.54+.66*u+.16*sin(pi*v)+.063*sin(9*u+k))
         y += sign*v*(height*h+.011)
-        z = .0033*ribs(u, v, panel) + .006*sin(pi*u)*v*v
+        z = .004*ribs(u, v, panel) + .007*sin(pi*u)*v*v+.003*v*sin(12*u)
         return (x, y, z), fin_uv(panel, u, v), weights
     grid(rays*4, 6, sample, sign > 0, True)
 
@@ -344,21 +371,24 @@ def paired(panel, side, suffix):
     base = (.498 if k == 5 else gill-.072) if pelvic else gill-.018
     sy = -section(base)[1]*.84 if pelvic else -.015
     depth = surface(base, sy)[0]
-    length = (.124 if pelvic else .18)*(1.23 if k == 4 else 1)
-    joint(name, (base, sy, side*depth), (base-length, sy-.05, side*(depth+.047)),
+    bind_length = (.124 if pelvic else .18)*(1.23 if k == 4 else 1)
+    length = bind_length if pelvic else (.196, .181, .19, .172, .251, .16, .166)[k]
+    joint(name, (base, sy, side*depth), (base-bind_length, sy-.05, side*(depth+.047)),
           'Spine2' if k == 5 and pelvic else 'Head')
 
     def sample(u, v):
         edge = sin(pi*u)**.55
-        taper = .81-.49*u**2+.27*edge-.018*(1-abs(cos(pi*counts[panel]*u)))
+        taper = .77-.48*u**2+.24*edge-.025*(1-abs(cos(pi*counts[panel]*u)))
+        if k == 4 and not pelvic:
+            taper += .19*(1-u)**5-.15*edge
         x = base+(.014 if pelvic else -.015)*u-length*v*taper
         if pelvic:
             y = sy-.006*u-v*(.056+.018*u+.026*edge)
             z = depth-.02+.014*sin(pi*v)+v*.04
         else:
-            y = sy-.021*u-v*(-.006+.054*u+.016*edge)
-            z = surface(base, sy-.021*u)[0]-.009+.015*sin(pi*v)+.02*v
-        z += .002*ribs(u, v, panel)
+            y = sy-.023*u-v*(-.003+.05*u+.015*edge)+.007*v*sin(4*u+k)
+            z = surface(base, sy-.026*u)[0]-.006+.014*sin(pi*v)+.014*v
+        z += .0025*ribs(u, v, panel)+.004*v*sin(pi*u)
         return (x, y, side*z), fin_uv(panel, u, v), blend('Spine2' if k == 5 and pelvic else 'Head', name, v)
     grid(counts[panel]*4, 6, sample, side > 0, True)
 

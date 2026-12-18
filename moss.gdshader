@@ -7,20 +7,23 @@ varying vec3 point;
 
 void vertex() {
 	point = VERTEX;
-	float sway = sin(1.53 * clock + VERTEX.x * 1.8 + VERTEX.z);
-	VERTEX.x += 0.052 * sway * (COLOR.g * COLOR.g + COLOR.b);
-	VERTEX.y += 0.006 * COLOR.b * sin(2.31 * clock + VERTEX.z * 4.0 + VERTEX.x);
+	float sway = sin(1.21 * clock + VERTEX.x * 1.8 + VERTEX.z);
+	VERTEX.x += sway * (0.034 * COLOR.g * COLOR.g + 0.015 * COLOR.b);
+	VERTEX.y += 0.004 * COLOR.b * sin(2.31 * clock + VERTEX.z * 4.0 + VERTEX.x);
 }
 
 void fragment() {
 	vec2 uv = vec2(point.x, point.z + point.y);
-	vec2 texture_detail = texture(noise_map, uv * vec2(2.4, 1.83), -0.7).rg;
-	float clump = texture(noise_map, uv * 0.45, -1.0).g;
-	if (texture_detail.x + 0.33 * clump < 0.36 + 0.23 * COLOR.b) { discard; }
-	vec3 fresh = mix(vec3(0.39, 0.42, 0.24), vec3(0.31, 0.38, 0.095), COLOR.b);
-	float density = COLOR.r * (0.29 + texture_detail.y) + (clump - 0.5) * 0.88;
-	ALBEDO = mix(vec3(0.088, 0.14, 0.067), fresh, clamp(density, 0.0, 1.0));
-	ALBEDO *= mix(1.0, 0.62 + 0.54 * texture_detail.x, COLOR.b);
-	ROUGHNESS = 0.82 - 0.33 * COLOR.b;
-	BACKLIGHT = ALBEDO * 0.36;
+	vec2 clump = texture(noise_map, uv * 0.56).rg;
+	vec2 scale = mix(vec2(3.7, 0.54), vec2(1.83, 1.72), COLOR.b);
+	vec2 shoots = texture(noise_map, uv * scale + clump * 0.072, -0.65).rg;
+	float cover = shoots.r + (clump.r - 0.5) * 0.52 + 0.14 * COLOR.r;
+	if (cover < 0.24 + 0.295 * COLOR.b + 0.11 * COLOR.g) { discard; }
+	vec3 tips = mix(vec3(0.43, 0.45, 0.32), vec3(0.31, 0.36, 0.16), COLOR.b);
+	float leaf = smoothstep(0.32, 1.01, cover * 0.58 + shoots.g * 0.61 + COLOR.r * 0.26);
+	ALBEDO = mix(vec3(0.074, 0.116, 0.049), tips, leaf);
+	ALBEDO *= 0.64 + clump.g * 0.48 + COLOR.g * 0.23;
+	ROUGHNESS = mix(0.91, 0.64, COLOR.b);
+	SPECULAR = mix(0.06, 0.21, COLOR.b);
+	BACKLIGHT = ALBEDO * (0.39 - 0.3 * COLOR.b);
 }

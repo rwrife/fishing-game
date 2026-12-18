@@ -99,6 +99,7 @@ func natural_surface(family: String) -> ShaderMaterial:
 	mat.shader = preload("res://bank.gdshader")
 	mat.set_shader_parameter("diffuse", load("res://art/%s.webp" % family))
 	mat.set_shader_parameter("relief", load("res://art/%s_normal.webp" % family))
+	mat.set_shader_parameter("growth", preload("res://art/surface.png"))
 	mat.set_shader_parameter("vegetation", family.begins_with("fern") or family.begins_with("shrub"))
 	return mat
 
@@ -178,11 +179,15 @@ func grove(st: SurfaceTool, a: float, pos: Vector3, height: float, fir: bool) ->
 	if pos.x < -20 and absf(pos.z - meander(pos.x)) < right.length() * 0.41 + river_width(pos.x) - 1.1: return
 	var hue := Color("98b2a0") if fir else Color("d9d797").lerp(Color("94b987"), rng.randf())
 	var light := rng.randf_range(0.59, 1.0)
-	for corner in [Vector2.ZERO, Vector2.RIGHT, Vector2.DOWN, Vector2.RIGHT, Vector2.ONE, Vector2.DOWN]:
-		st.set_color(hue * light * (0.46 if corner.y > 0 else 1.0))
+	var lean := 0.12 * sin(0.31 * pos.x + 1.83 * pos.z)
+	var flip := cos(pos.z * 3.4 - pos.x * 1.85) < 0.0
+	for corner: Vector2 in [Vector2.ZERO, Vector2.RIGHT, Vector2.DOWN, Vector2.RIGHT, Vector2.ONE, Vector2.DOWN]:
+		st.set_color(hue * light * (0.34 if corner.y > 0 else 1.0))
 		st.set_normal(Vector3.UP)
-		st.set_uv((cell + corner * 0.982 + Vector2.ONE * 0.009) * Vector2(0.25, 0.5))
-		st.add_vertex(pos + (corner.x - 0.5) * right + Vector3.UP * height * (0.956 - corner.y))
+		var uv := Vector2(1.0 - corner.x, corner.y) if flip else corner
+		st.set_uv((cell + uv * 0.982 + Vector2.ONE * 0.009) * Vector2(0.25, 0.5))
+		var x := corner.x - 0.5 + lean * (1.0 - corner.y)
+		st.add_vertex(pos + x * right + Vector3.UP * height * (0.956 - corner.y))
 
 
 func woodland() -> void:
@@ -204,15 +209,16 @@ func woodland() -> void:
 			var top := Geo.polar(deg_to_rad(a), radius, h)
 			var index := (layer * 511 + i) * 2
 			var tint := Color("162d28").lerp(Color("536d81"), layer * 0.5)
-			var shade := noise.get_noise_2d(a * 13, 35 * layer) * 0.18
+			var shade := noise.get_noise_2d(a * 13, 35 * layer) * 0.36
 			for y in [-2.0, h]:
 				hills.set_color(tint * (0.63 + shade + y * 0.014))
 				hills.set_normal(Vector3.UP)
 				hills.add_vertex(Vector3(top.x, y, top.z))
 			if i > 0:
 				for k in [-2, -1, 0, -1, 1, 0]: hills.add_index(index + k)
-			var height := rng.randf_range(3, 7.6) if layer < 2 else rng.randf_range(2.5, 4)
-			if absf(a + 90) > 3: grove(trees, a, top - Vector3.UP * 1.7, height, rng.randf() < 0.78)
+			var height := rng.randf_range(3, 8.8) if layer < 2 else rng.randf_range(3.4, 6.5)
+			height *= 0.94 + 0.34 * noise.get_noise_2d(a * 11, 278 + layer * 61)
+			if absf(a + 90) > 3: grove(trees, a, top - Vector3.UP * 2.36, height, rng.randf() < 0.78)
 	for i in 710:
 		var a := rng.randf_range(-148, 148)
 		var d := rng.randf_range(5, 31)
@@ -239,6 +245,12 @@ func woodland() -> void:
 			var z: float = meander(x) + side * (river_width(x) + rng.randf_range(0.55, 2.5))
 			var y := (absf(z - meander(x)) - river_width(x)) * 0.37 - 0.37
 			grove(trees, rad_to_deg(atan2(x, -z)), Vector3(x, y, z), rng.randf_range(1.4, 4.8), false)
+	# Stagger smaller crowns in front of the high, distant tree line.
+	for i in 182:
+		var a := rng.randf_range(45, 143) if i < 150 else rng.randf_range(-13, 7)
+		var size := rng.randf_range(1.8, 6.2) * (0.78 + 0.24 * sin(a * 0.65))
+		var p := ground_point(a, rng.randf_range(1.0, 4.1))
+		grove(trees, a, p - Vector3.UP * 0.28, size, i % 6 == 0)
 	canopy = foliage.duplicate() as ShaderMaterial
 	canopy.set_shader_parameter("shoots", preload("res://art/grove.png"))
 	canopy.set_shader_parameter("backdrop", true)
@@ -290,7 +302,10 @@ func grow_bank() -> void:
 			var p := ground_point(a + rng.randf_range(-4.4, 4.4), rng.randf_range(-0.73, 0.92))
 			plant("rushes_0", p, Vector3.ONE * rng.randf_range(0.47, 1.13), rng.randf() * TAU)
 	for a in [-122, -64, -56, -43, 33]:
-		plant("root_cluster_01_0", ground_point(a, 0.16) - Vector3.UP * 0.34, Vector3.ONE * rng.randf_range(0.78, 1.31), -deg_to_rad(a))
+		var size := rng.randf_range(0.78, 1.31)
+		var tilt := sin(a * 1.45) * 0.22
+		var p := ground_point(a, 0.16) - Vector3.UP * (0.41 + 0.14 * cos(a))
+		plant("root_cluster_01_0", p, Vector3(size, size * 0.88, size), -deg_to_rad(a) + tilt * 1.7, tilt)
 	plant("snag", ground_point(-60, 0.51), Vector3.ONE * 1.24, 0.78, 1.66)
 	plant("snag", ground_point(-119, 0.4), Vector3.ONE * 0.91, 1.32, 0.28)
 	plant("snag", ground_point(32, -0.43), Vector3.ONE * 0.65, 1.16, -1.54)
@@ -314,6 +329,10 @@ func grow_bank() -> void:
 		plant("sycamore", Vector3(x, 0.09, z + 1.75), Vector3.ONE * 0.56, x, 0.06)
 		plant("rushes_0", Vector3(x, -0.03, z), Vector3.ONE * 1.13, x)
 	plant("dead_tree_trunk_0", Vector3(-24.6, 0.04, 5.62), Vector3(1.79, 1.31, 1.15), -0.71, 0.12)
+	for a in [-65, -59, -52, -45, -42, 31, 35]:
+		var p := ground_point(a, -0.03)
+		plant("rushes_0", p, Vector3(0.49, 0.61, 0.42), a)
+		plant("fern_02_3", p, Vector3.ONE * 1.46, a * 0.81)
 
 
 func shoals() -> void:
