@@ -215,15 +215,15 @@ def trunk(side):
         x = lerp(hinge, .996, u)
         y, p = seam(x)
         z = surface(x, y)[0]
-        r = .004*(.21+.79*p+.39*sin(pi*p)**2) * (1-.35*setback/.012*(1-p**12))
+        r = .0031*(.08+.86*p+.29*sin(pi*p)**2) * (1-.35*setback/.012*(1-p**12))
         angle = 2*pi*v
         mx = x + r*sin(angle)*p**16
-        my = y + (r+.24*rise*p)*cos(angle) - (gape(p)+.001 if lower else 0)
+        my = y + (r+.15*rise*p)*cos(angle) - (gape(p)+.0004 if lower else 0)
         if lower:
             mx -= setback*p**9
         else:
             mx, my = muzzle(mx, my, p)
-        mz = (z + (r*sin(angle)+.001)*(1-p**16)-.004*(1-p)**7) * min(1, (.996-x)*1000)
+        mz = (z + (r*sin(angle)+.0003)*(1-p**16)-.004*(1-p)**7) * min(1, (.996-x)*1000)
         weights = blend('Head', 'Jaw', p*4) if lower else {'Head': 1}
         return (mx, my, side*mz), swatch(2 if lower else 5, u, v), weights
 

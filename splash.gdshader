@@ -23,6 +23,8 @@ void vertex() {
 	float launch = hash(seed + 18.5);
 	float size = hash(seed + 38.1);
 	float speed = sqrt(power);
+	vec3 bias = normalize(lateral + vec3(0.0001, 0.0, 0.0));
+	float strength = smoothstep(0.42, 0.94, length(lateral));
 	sparkle = hash(seed + 53.4);
 	spray_uv = vec2((id + UV.x) / 32.0, UV.y);
 	sheet = id < 32.0 ? 1.0 : 0.0;
@@ -33,29 +35,31 @@ void vertex() {
 		float phase = clamp(age / (0.245 * speed), 0.0, 1.0);
 		float rim = 1.0 - UV.y;
 		float peak = 0.48 + 0.22 * sin(angle * 7.0) + 0.19 * sin(11.0 * angle + spin) + 0.10 * cos(26.0 * angle);
-		float height = (0.041 + 0.18 * peak) * power * sin(PI * phase);
+		float thrust = mix(1.0, 0.32 + 0.97 * max(0.0, dot(dir, bias)), strength);
+		float height = (0.041 + 0.22 * peak) * power * sin(PI * phase) * thrust;
 		float radius = power * (0.043 + 0.24 * phase + rim * rim * peak * 0.094);
-		VERTEX = dir * radius + lateral * age * rim;
+		VERTEX = dir * radius + lateral * age * rim * 1.35;
 		VERTEX.y = rim * height;
 		opacity = (1.0 - smoothstep(0.14, 0.93, phase)) * (0.34 + rim * 0.42);
 	} else {
 		// A few jets fragment into beads, then fall back under gravity.
-		float jet = floor(id / 5.0);
-		float angle = jet * 2.39996 + spin + spread * 0.19;
+		float jet = floor(id / 4.0);
+		float angle = jet * 2.39996 + spin + spread * 0.35;
 		vec3 dir = vec3(cos(angle), 0.0, sin(angle));
-		float dt = max(0.0, age - speed * (0.078 * launch + 0.02 * size));
-		vec3 velocity = dir * (0.41 + 1.68 * hash(jet)) * (0.74 + 0.4 * spread);
-		velocity.y = (1.16 + 2.42 * hash(jet + 41.3)) * (0.72 + 0.32 * launch);
-		velocity = velocity * speed + lateral;
-		vec3 pos = dir * 0.057 * power + velocity * dt;
+		float dt = max(0.0, age - speed * (0.113 * launch + 0.045 * size));
+		float thrust = mix(1.0, 0.39 + 0.64 * max(0.0, dot(dir, bias)), strength);
+		vec3 velocity = dir * (0.44 + 1.53 * hash(jet)) * (0.74 + 0.4 * spread);
+		velocity.y = (1.05 + 2.66 * hash(jet + 41.3)) * (0.72 + 0.36 * launch);
+		velocity = velocity * speed * thrust + lateral * (0.34 + spread);
+		vec3 pos = dir * (0.024 + 0.14 * size) * power + velocity * dt;
 		pos.y -= 4.905 * dt * dt;
 		velocity.y -= 9.81 * dt;
 		vec3 eye = normalize(CAMERA_POSITION_WORLD - MODEL_MATRIX[3].xyz - pos);
 		vec3 across = normalize(cross(velocity, eye) + vec3(0.00001));
 		vec3 along = cross(eye, across);
-		float width = (0.006 + 0.018 * size * size) * speed;
+		float width = (0.0035 + 0.015 * size * size * size) * speed;
 		width *= 1.0 + 0.54 * smoothstep(6.0, 18.0, length(CAMERA_POSITION_WORLD - MODEL_MATRIX[3].xyz));
-		float streak = width + length(velocity) * mix(0.022, 0.002, smoothstep(0.0, 0.17, dt));
+		float streak = width + length(velocity) * mix(0.014, 0.002, smoothstep(0.0, 0.17, dt));
 		VERTEX = pos + across * VERTEX.x * width + along * VERTEX.y * streak;
 		opacity = smoothstep(0.0, 0.013, pos.y) * (0.53 + 0.44 * sparkle);
 	}

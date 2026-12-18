@@ -10,7 +10,7 @@ varying float mist;
 
 void vertex() {
 	vec3 p = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	mist = smoothstep(40.0, 221.0, -p.x);
+	mist = max(smoothstep(40.0, 221.0, -p.x), 0.52 * smoothstep(88.0, 247.0, length(p.xz)));
 	if (backdrop) {
 		float light = 0.84 + 0.16 * sin(p.x * 0.52 + p.z * 0.29) + 0.18 * smoothstep(2.0, 10.0, p.y);
 		shade = vec3(1.27, 1.22, 1.09) * light;

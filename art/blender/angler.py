@@ -141,7 +141,7 @@ def contact_shadows(bm, pigment, wrist, axis):
             if depth is not None:
                 shade += 1 - smooth(.004, .028, depth)
         for loop in v.link_loops:
-            loop[pigment][0] *= 1 - .58 * shade / len(rays)
+            loop[pigment][0] *= 1 - .48 * shade / len(rays)
 
 
 def sculpt(name, skin, axis, wrist):
@@ -171,11 +171,16 @@ def sculpt(name, skin, axis, wrist):
         arm = sum(weights.get(groups[g], 0) for g in ('Forearm', 'Twist', 'Elbow'))
         thumb = sum(weights.get(groups['Thumb' + str(i)], 0) for i in range(1, 4))
         finger = max(0, 1 - arm - thumb - weights.get(groups['Palm'], 0))
+        tips = sum(weights.get(groups[digit + '3'], 0) for digit in DIGITS)
         # Restore the pads, metacarpal arch and thenar eminence lost in posing.
-        v.co += v.normal * (.00035 * finger + .0015 * thumb + .0014 * weights.get(groups['Palm'], 0))
+        v.co += v.normal * (.00035 * finger + .0015 * thumb + .0014 * weights.get(groups['Palm'], 0) - .00081 * tips)
         contact = 0
         fold = 0
         if name == 'grasp':
+            # Fill the thenar pad under the thumb instead of making a narrow
+            # continuous curve from the knuckle to the inside of the wrist.
+            pad = (v.co - skin.parent.data.bones['Thumb1'].head_local).length
+            v.co += v.normal * (.0043 * math.exp(-(pad / .033) ** 2))
             # Bring the thumb pad onto the spool; wrap the last phalanges
             # around the cork instead of letting them sink into it.
             v.co += Vector((-.004, .0025, -.001)) * weights.get(groups['Thumb3'], 0)
@@ -199,16 +204,19 @@ def sculpt(name, skin, axis, wrist):
             contact = (1 - smooth(.035, .072, abs(v.co.x))) * smooth(-.032, .002, v.co.z) * (1 - thumb * .68)
         # Repose each arm around the carpus. Widen the wrist, build up the
         # brachioradialis on the radial side and ease into the elbow taper.
-        if along > -.038 and thumb + finger < .01:
-            t = smooth(-.038, .039, along)
-            bulk = .155 + .092 * math.exp(-((along - .088) / .072) ** 2)
+        if along > -.056:
+            influence = 1 - smooth(0, .6, thumb + finger)
+            t = smooth(-.046, .046, along) * influence
+            bulk = .173 + .073 * math.exp(-((along - .088) / .072) ** 2)
             ridge = radial.normalized().dot(old_axis.cross(Z).normalized())
             bulk += .065 * ridge * math.exp(-((along - .12) / .073) ** 2)
             # The wrist stays elliptical between the two bony prominences.
             side = radial.normalized().dot(radial_side)
             styloid = math.exp(-((along - .009 + .005 * side) / .014) ** 2) * side**6
-            profile = radial * (t * bulk) + radial.normalized() * .003 * styloid
+            profile = radial * (t * bulk) + radial.normalized() * .0026 * styloid * influence
             v.co = wrist + Quaternion().slerp(turn, t) @ (v.co - wrist + profile)
+            if name == 'grasp':
+                v.co -= axis * .006 * smooth(-.056, .019, along) * influence
         if along > -.032 and thumb + finger < .01:
             palm = 1 - smooth(-.025, 0, along)
             flex = smooth(0, .026, along)
@@ -229,7 +237,7 @@ def sculpt(name, skin, axis, wrist):
             tan = .63 + .08 * arm
             if name == 'wind':
                 tan = 1 - .11 * arm
-            loop[pigment] = (max(.65, ao) * (1 - .29 * cuff - .26 * contact - .29 * fold), min(1, flush), tan, 1)
+            loop[pigment] = (max(.69, ao) * (1 - .29 * cuff - .23 * contact - .21 * fold), min(1, flush), tan, 1 - .5 * tips)
     # Relax the ridges from the original linear skinning, not UV seams.
     for _ in range(3):
         bmesh.ops.smooth_vert(bm, verts=bm.verts[:], factor=.39, use_axis_x=True, use_axis_y=True, use_axis_z=True)
@@ -315,6 +323,10 @@ def build(name, original):
     bpy.context.view_layer.objects.active = rig
     bpy.ops.object.mode_set(mode='EDIT')
     edit = rig.data.edit_bones
+    if name == 'grasp':
+        wrist -= axis * .006
+        for joint in ('Palm', 'Forearm'):
+            edit[joint].translate(-axis * .006)
     carpus = edit.new('Carpus')
     carpus.parent = edit['Palm']
     carpus.head = wrist

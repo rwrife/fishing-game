@@ -29,6 +29,8 @@ void fragment() {
 	vec2 gravel_uv = p * 0.71 + shade * 0.063;
 	vec3 dirt = texture(sand, sand_uv).rgb * vec3(0.98, 0.95, 0.88);
 	vec3 stones = vec3(0.86, 0.78, 0.66) * (1.0 - wet * 0.34);
+	float silt = smoothstep(0.54, 0.81, texture(noise_map, p * 0.41 + wash.rg * 0.09).g + 0.14 * wet);
+	shingle *= 1.0 - silt * 0.78 * (1.0 - submerged);
 	vec2 current = vec2(-0.126, 0.027) * clock;
 	vec2 bend = texture(waves, p * 0.09 + current).rg;
 	float caustic = texture(waves, p * 0.121 + current * 0.67 + bend * 0.032).b;

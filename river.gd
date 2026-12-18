@@ -214,7 +214,8 @@ func on_event(key: String) -> void:
 			last_burst = 0
 			touch_side = 0
 		"land":
-			splash(0.6 + game.length_cm * 0.013, -Geo.polar(deg_to_rad(game.fish_yaw), 0.52))
+			var kick := Geo.polar(deg_to_rad(game.fish_yaw) + PI / 2, -0.86 * game.surge_side)
+			splash(0.6 + game.length_cm * 0.013, kick - Geo.polar(deg_to_rad(game.fish_yaw), 0.35))
 		"boost": sounds.play("click", -9, 1.32)
 		"show": sounds.play("win", -4)
 		"lost": sounds.play("cast", -9, 0.54)
@@ -285,13 +286,13 @@ func _process(delta: float) -> void:
 	tint = Color.WHITE.lerp(Color("9cadc5"), weather.y).lerp(Color("ffd298"), weather.z).lerp(Color("dbe6ee"), weather.x * 0.55)
 	$Sun.light_color = tint
 	var winding := game.held and game.state in [S.FIGHT, S.DRIFT]
-	sounds.mix_loops(winding, weather.y, game.crank_speed())
 	update_camera(dt)
 	sounds.ambience(dt, weather, camera)
 	water_point = Geo.polar(deg_to_rad(game.line_yaw()), game.distance)
 	creek.animate(self, water_point, splash_point)
 	for spray in sprays: spray.animate(clock, tint)
 	tackle.animate(self, dt, winding)
+	sounds.mix_loops(winding and tackle.reach >= 1.0, weather.y, game.crank_speed())
 
 
 func update_camera(dt: float) -> void:

@@ -162,13 +162,13 @@ def skin(k, gill, eye, height):
     col = x*density+.5*np.floor(row)+.7*noise(8*x, 4*y)+.18*cloud+.05*fleck
     a = (col % 1)-.5
     b = (row % 1)-.5
-    silver = noise(np.floor(col), np.floor(row))
+    silver = noise(np.floor(col), np.floor(row)) * (.52 if k == 5 else .77)
     r = np.sqrt((a-.22)**2 + (.84+.16*silver)*b*b)+.026*grain
     rim = np.exp(-((r-.64)/.059)**2)
     mask = sat(trunk+.36*cheek)*sat((1.02-abs(y))*4)*sat((.91-x)*22)
     light = mask*(.073*silver-.136*rim+.095*np.exp(-((r-.54)/.055)**2)+.017*np.sin(r*73))
     color *= (1+light+.17*rough+.102*grain+.064*pepper)[..., None]
-    color += (mask*sat(silver+.25)*sat(b+.23))[..., None]*[29, 36, 44]
+    color += (mask*sat(silver+.25)*sat(b+.23))[..., None]*[18, 24, 28]
     color += (mask*sat(fleck+.2)*sat(grain)*spot(x-.59, y, .41, .56))[..., None]*[16, 21, 29]
     color += spot(x-.56, y-.39, .4, .19)[..., None]*[6, 12, 16]
     canal = (y-line)*height
@@ -236,9 +236,9 @@ def fin(k, panel, count):
     base = rgb(colors[k])
     if panel >= 3:
         base = rgb(("c4a571", "bb9059", "d5b67e", "f0741e", "ad8756", "cf9077", "bbb592")[k])
-    tint = .23*mottles+.16*grain+.115*np.sin(2*pi*p)+.22*ray-.29*t-.21*sat((d-.1)*4)
+    tint = .28*mottles+.16*grain+.086*np.sin(2*pi*p)+.15*ray-.29*t-.21*sat((d-.1)*4)
     col = base*(1+tint[..., None])
-    col = mix(col, [203, 187, 143] if k != 5 else [211, 186, 168], .39*ray)
+    col = mix(col, [203, 187, 143] if k != 5 else [211, 186, 168], (.24+.13*mottles)*ray)
     dark = sat((t-.84+.07*mottles)*13)*.43 + .43*sat((.055-x)*32)
     dark += .24*sat(grain+.71*mottles-.26)+.18*sat(.52-1.34*t)
     if k == 6 or (k == 5 and panel <= 2):
@@ -259,7 +259,7 @@ def fin(k, panel, count):
     # Caudal rays carry more pigment than the paired fins; keep the web
     # between the spines clear. Bake this before mip filtering erases the rays.
     margin = (.54, .37, .4, .42, .34, .38)[panel]
-    opacity = margin+.32*(1-t)+.47*ray+.18*sat(dark)+.04*mottles
+    opacity = margin+.27*(1-t)+.38*ray+.16*sat(dark)+.12*mottles-.044*grain
     opacity -= .16*sat(.45+grain)*sat((t-.72)*4)
     if k == 5 and panel == 2:
         col = mix(rgb("837564"), rgb("443b32"), t+.2*grain)

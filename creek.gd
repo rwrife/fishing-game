@@ -77,7 +77,7 @@ func _ready() -> void:
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(510, 290)
 	Geo.surface(self, plane, lake).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	motes(rain, RAIN_COUNT, Color(0.62, 0.73, 0.82, 0.48))
+	motes(rain, RAIN_COUNT, Color(0.62, 0.73, 0.82, 0.34))
 	bobber = Geo.surface(self, SphereMesh.new(), Geo.metal(Color("fc5729")))
 	bobber.scale = Vector3(0.055, 0.095, 0.055)
 
@@ -152,5 +152,6 @@ func animate(river, point: Vector3, hit: Vector3) -> void:
 		for i in rain.multimesh.visible_instance_count:
 			var p := Geo.polar(i * 2.4, 1.2 + fposmod(i * 1.81, 7.9), fposmod(i * 2.8 - clock * 9.1, 6))
 			p.x += 0.11 * p.y
-			var axis := Basis(Vector3.BACK, -0.11).scaled_local(Vector3(0.007, 0.084, 0.007))
+			var length := 0.027 + 0.028 * fposmod(i * 0.71, 1.0)
+			var axis := Basis(Vector3.BACK, -0.11).scaled_local(Vector3(0.0034, length, 0.0034))
 			rain.multimesh.set_instance_transform(i, Transform3D(axis, p))
