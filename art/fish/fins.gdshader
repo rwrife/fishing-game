@@ -5,15 +5,13 @@ uniform sampler2D atlas : source_color, repeat_disable, filter_linear_mipmap_ani
 uniform sampler2D relief : hint_normal, repeat_disable, filter_linear_mipmap_anisotropic;
 
 void fragment() {
-	vec3 base = texture(atlas, UV).rgb;
-	vec3 bump = texture(relief, UV).rgb;
-	float ray = smoothstep(0.06, 0.38, length(bump.rg - 0.5));
-	float root = fract((UV.y * 1024.0 - 640.0) / 192.0);
-	ALBEDO = base;
-	BACKLIGHT = base * 0.52;
-	NORMAL_MAP = bump;
-	NORMAL_MAP_DEPTH = 0.64;
-	ROUGHNESS = 0.39;
-	SPECULAR = 0.35;
-	ALPHA = min(1.0, 0.68 + 0.29 * root + 0.24 * ray);
+	vec4 base = texture(atlas, UV);
+	float edge = 1.0 - abs(dot(VIEW, NORMAL));
+	ALBEDO = base.rgb * 0.76;
+	BACKLIGHT = base.rgb * (0.46 - 0.27 * base.a);
+	NORMAL_MAP = texture(relief, UV).rgb;
+	NORMAL_MAP_DEPTH = 0.56;
+	ROUGHNESS = 0.46;
+	SPECULAR = 0.23;
+	ALPHA = mix(base.a, 1.0, 0.44 * edge);
 }

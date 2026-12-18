@@ -20,43 +20,53 @@ import paint
 X = [160, 211, 295, 420, 552, 670, 760, 845, 906, 952, 982, 994, 996]
 PROFILES = {
     'largemouth': [
-        [37, 41, 63, 97, 124, 126, 112, 91, 69, 48, 34, 22, 16],
-        [40, 44, 60, 87, 112, 119, 110, 101, 94, 74, 53, 28, 8],
+        [37, 41, 63, 97, 124, 126, 115, 95, 67, 40, 32, 24, 17],
+        [40, 44, 60, 87, 112, 119, 117, 106, 96, 77, 56, 32, 8],
         [13, 20, 36, 56, 73, 83, 82, 72, 65, 56, 42, 23, 2]],
     'smallmouth': [
-        [42, 45, 65, 107, 139, 142, 122, 94, 68, 44, 29, 15, 9],
-        [42, 48, 66, 100, 127, 129, 115, 95, 82, 58, 37, 21, 6],
+        [42, 45, 65, 107, 139, 142, 129, 108, 83, 54, 31, 16, 9],
+        [42, 48, 66, 100, 127, 129, 122, 107, 80, 48, 27, 15, 6],
         [14, 22, 37, 60, 77, 86, 84, 72, 56, 37, 21, 10, 2]],
     'spotted': [
         [36, 40, 60, 94, 114, 122, 113, 91, 64, 41, 24, 15, 9],
         [37, 41, 58, 88, 109, 115, 106, 92, 79, 54, 32, 18, 6],
         [13, 18, 34, 55, 69, 77, 78, 66, 54, 40, 24, 11, 2]],
     'perch': [
-        [34, 41, 64, 103, 137, 150, 133, 97, 66, 40, 19, 9, 3],
-        [36, 42, 56, 84, 108, 112, 100, 82, 57, 36, 21, 11, 5],
+        [34, 41, 64, 103, 137, 150, 129, 86, 53, 35, 24, 11, 3],
+        [36, 42, 56, 84, 108, 112, 99, 77, 55, 31, 14, 7, 3],
         [12, 18, 31, 46, 62, 70, 69, 59, 46, 32, 19, 9, 2]],
     'bluegill': [
-        [44, 60, 104, 164, 205, 210, 179, 125, 81, 46, 19, 8, 3],
-        [46, 63, 95, 148, 184, 189, 162, 114, 69, 36, 19, 10, 5],
+        [44, 60, 104, 164, 205, 210, 186, 139, 79, 29, 13, 7, 3],
+        [46, 63, 95, 148, 184, 189, 163, 123, 86, 45, 22, 10, 5],
         [13, 18, 38, 61, 78, 87, 80, 63, 47, 29, 16, 8, 2]],
     'trout': [
-        [32, 34, 46, 73, 96, 99, 90, 72, 49, 32, 19, 9, 3],
-        [35, 39, 50, 76, 96, 96, 86, 69, 47, 29, 17, 10, 5],
+        [32, 34, 46, 73, 96, 99, 88, 68, 55, 44, 32, 15, 4],
+        [35, 39, 50, 76, 96, 96, 83, 62, 40, 22, 13, 7, 4],
         [13, 19, 32, 51, 67, 70, 64, 54, 45, 31, 18, 9, 2]],
     'crappie': [
-        [46, 54, 86, 151, 190, 188, 159, 111, 74, 42, 20, 9, 3],
-        [47, 55, 80, 139, 172, 178, 151, 113, 80, 51, 28, 13, 5],
+        [46, 54, 86, 151, 190, 188, 152, 101, 54, 22, 16, 12, 10],
+        [47, 55, 80, 139, 172, 178, 155, 124, 93, 64, 39, 17, 5],
         [11, 17, 33, 54, 66, 72, 67, 60, 50, 37, 25, 12, 2]],
 }
-# Gill edge, corner of mouth, eye centre and radius, tail span and fork.
+# Gill edge, orbit centre and radius, orbital compression, tail span and fork.
 HEADS = [
-    (.685, .796, .875, .042, .025, .118, .027),
-    (.697, .857, .87, .047, .026, .129, .04),
-    (.701, .845, .875, .042, .024, .117, .032),
-    (.717, .884, .874, .039, .03, .129, .069),
-    (.721, .918, .868, .051, .033, .14, .06),
-    (.762, .852, .902, .021, .02, .101, .023),
-    (.686, .822, .863, .046, .034, .139, .049),
+    (.674, .859, .035, .021, .84, .118, .027),
+    (.695, .883, .039, .022, .96, .129, .04),
+    (.703, .867, .04, .02, .90, .117, .032),
+    (.725, .848, .038, .027, .94, .129, .069),
+    (.715, .843, .059, .029, .91, .14, .06),
+    (.768, .893, .023, .0175, .82, .101, .023),
+    (.682, .846, .052, .033, 1, .139, .049),
+]
+# Hinge position, depth, premaxilla rise, jaw slope, bow, lower lip setback.
+JAWS = [
+    (.778, .079, .016, .92, -.008, 0),
+    (.872, .048, .006, .83, .002, .003),
+    (.836, .06, .007, 1.13, -.006, .001),
+    (.898, .024, 0, .93, .002, .012),
+    (.929, .028, 0, .78, -.003, .004),
+    (.855, .03, 0, 1.12, .004, .009),
+    (.805, .081, .009, .78, -.006, 0),
 ]
 SPINE = [1, .71, .585, .465, .345, .23, .168, .084, 0]
 
@@ -132,11 +142,11 @@ def swatch(i, u=.5, v=.5):
 
 def seam(x):
     p = clamp((x-hinge)/(.996-hinge))
-    return rise*p**5-(.996-hinge)*(.36*(1-p)**.85-.017*sin(2*pi*p)), p
+    return rise*p**5-depth*(1-p)**slope+bow*sin(pi*p), p
 
 
 def gape(p):
-    return (.012+rise)*p**1.55
+    return (.012+rise)*p**1.38
 
 
 def muzzle(x, y, p):
@@ -170,6 +180,7 @@ def trunk(side):
         if lower and p > 0:
             weights = blend('Head', 'Jaw', p*4)
             y -= gape(p)
+            x -= setback*p**9
         elif not lower:
             x, y = muzzle(x, y, p)
         return (x, y, side*z), uv, weights
@@ -182,7 +193,7 @@ def trunk(side):
         y, p = seam(x)
         z = surface(x, y)[0]*min(1, (.996-x)*1000)
         a, b = muzzle(x, y, p)
-        pos = (lerp(a, x, v)-.037*sin(v*pi)*p, lerp(b, y-gape(p), v), side*z*(1-.37*sin(v*pi)))
+        pos = (lerp(a, x-setback*p**9, v)-.037*sin(v*pi)*p, lerp(b, y-gape(p), v), side*z*(1-.37*sin(v*pi)))
         return pos, swatch(0, u, v), blend('Head', 'Jaw', v*clamp(p*4))
 
     grid(30, 6, throat, side > 0)
@@ -191,11 +202,13 @@ def trunk(side):
         x = lerp(hinge, .996, u)
         y, p = seam(x)
         z = surface(x, y)[0]
-        r = .004*(.58+.42*p)
+        r = .004*(.43+.57*p) * (1-.35*setback/.012*(1-p**12))
         angle = 2*pi*v
         mx = x + r*sin(angle)*p**16
         my = y + (r+.23*rise)*cos(angle) - (gape(p)+.001 if lower else 0)
-        if not lower:
+        if lower:
+            mx -= setback*p**9
+        else:
             mx, my = muzzle(mx, my, p)
         mz = (z + (r*sin(angle)+.001)*(1-p**16)) * min(1, (.996-x)*1000)
         weights = blend('Head', 'Jaw', p*4) if lower else {'Head': 1}
@@ -206,9 +219,9 @@ def trunk(side):
 
     # Overlapping maxilla, tapering back from the upper lip to the hinge.
     def maxilla(u, v):
-        x = lerp(hinge-.019*sin(v*pi), .985, u)
+        x = lerp(hinge-(.009+.13*depth)*sin(v*pi), .985, u)
         y, p = seam(x)
-        y += (.003+.024*v*(1-u)**1.65)-.004*(1-u)
+        y += (.003+(.009+.24*depth)*v*(1-u)**1.65)-.004*(1-u)
         z, uv = surface(x, y)
         x, y = muzzle(x, y, p)
         return (x, y, side*(z+.001+.006*sin(pi*v))), uv, {'Head': 1}
@@ -216,28 +229,34 @@ def trunk(side):
 
 
 def face(side, suffix):
+    def orbit(c, s):
+        x = ex+er*(c-.1*s)
+        y = ey+er*(s*compression-.11*c)
+        return x, y, surface(x, y)[0]
+
     def disc(u, v):
         # Keep the edge flush with the sloping face, bulge only the cornea.
         c, s = cos(v*2*pi), sin(v*2*pi)
-        x, y = cx+radius*u*c, cy+radius*u*s
-        z, uv = surface(x, y)
         if nostril:
-            return (x, y, side*(z+.0003+.001*sin(u*pi))), swatch(3), {'Head': 1}
+            x, y = lerp(ex, .996, .61)+.0036*u*c, .013+rise*.92+.002*u*s
+            return (x, y, side*(surface(x, y)[0]+.0003+.001*sin(u*pi))), swatch(3), {'Head': 1}
+        x, y, z = orbit(u*c, u*s)
         uv = ((104+101*u*c)/1536, (104-101*u*s)/1024)
-        z += .002+.009*sqrt(1-u*u)
+        z += .001+er*(.52*sqrt(1-u*u)+.08*u*c)
         return (x, y, side*z), uv, {'Head': 1}
 
     def socket(u, v):
         c, s = cos(v*2*pi), sin(v*2*pi)
-        radius = er*(.92+.41*u-.08*max(0, s))
-        x, y = ex+radius*c, ey+radius*s
-        z, uv = surface(x, y)
-        z += .004*(1-u)+.0045*sin(pi*u)-.001*u
+        # Hooded bony brow, tapering into the cheek instead of a round bezel.
+        brow = max(0, s-.28*c)
+        radius = .98+u*(.48+.49*c*c)-.14*brow
+        x, y, z = orbit(radius*c, radius*s)
+        uv = surface(x, y)[1]
+        z += er*(.15+.31*brow)*(1-u)**1.5-.001*u
         return (x, y, side*z), uv, {'Head': 1}
 
     grid(6, 36, socket, side < 0)
     for nostril in (False, True):
-        cx, cy, radius = (.95, .013+rise*.92, .0031) if nostril else (ex, ey, er)
         grid(4 if nostril else 10, 12 if nostril else 36, disc, side < 0)
 
     joint('Gill'+suffix, (gill+.098, .048, .054*side), (gill, -.02, .07*side))
@@ -387,8 +406,8 @@ targets = sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else list(PROFIL
 for k, (name, profile) in enumerate(PROFILES.items()):
     if name not in targets:
         continue
-    gill, hinge, ex, ey, er, span, fork = HEADS[k]
-    rise = (.012, .006, .006, 0, 0, 0, 0)[k]
+    gill, ex, ey, er, compression, span, fork = HEADS[k]
+    hinge, depth, rise, slope, bow, setback = JAWS[k]
     points, polygons, bones = [], [], {}
     chain = ['Head', 'Spine1', 'Spine2', 'Spine3', 'Spine4', 'Peduncle', 'Tail', 'TailTip']
     for i, key in enumerate(chain):

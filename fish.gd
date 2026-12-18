@@ -74,25 +74,37 @@ func _bend(joint: StringName, yaw: float, pitch := 0.0, roll := 0.0) -> void:
 
 func animate(clock: float, resting: bool) -> void:
 	var beat: float = clock * BEAT[species]
-	var phase := beat + 0.52 * sin(3.2 * clock)
-	var breath := beat * 0.41
-	var kick := pow(0.5 + 0.5 * sin(3.4 * clock + species), 6.0)
-	var effort := 0.05 + 0.28 * kick if resting else 0.94 + 0.25 * sin(4.1 * clock)
+	var t := clock + species * 0.81
+	var breath := beat * 0.38 + 0.45 * sin(2.71 * t)
+	var phase := beat + 0.68 * sin(3.2 * t) + 0.39 * sin(5.51 * t)
+	# Modulate the intervals as well as the strength. A short recoil sometimes
+	# follows a strong kick; these envelopes can be sampled at any clock value.
+	var cycle := 3.45 * t + 0.87 * sin(1.76 * t) + 0.37 * sin(0.84 * t)
+	var kick := pow(0.5 + 0.5 * sin(cycle), 9.0) * (0.72 + 0.28 * sin(2.93 * t))
+	var recoil := pow(0.5 + 0.5 * sin(cycle - 1.42), 13.0) * maxf(0.0, sin(2.93 * t - 0.92))
+	var pulse := kick + 0.59 * recoil
+	var effort := 0.018 + 0.53 * pulse if resting else 0.95 + 0.28 * sin(4.1 * clock)
 	for i in SPINE.size():
 		var wave := phase - 0.75 * i
 		var flex: float = effort * BEND[i]
-		var pitch := 0.24 * flex * sin(wave * 0.71) + (0.013 if resting and i >= 3 else 0.0)
-		_bend(SPINE[i], flex * sin(wave), pitch, 0.13 * flex * cos(wave))
+		var pitch := 0.27 * flex * sin(wave * 0.71)
+		if resting:
+			# The hands steady the belly; the free tail hangs, snaps and settles.
+			flex *= smoothstep(-1.0, 3.0, i)
+			pitch = smoothstep(1.0, 4.0, i) * (0.023 + 0.68 * flex * cos(wave - 0.43))
+		_bend(SPINE[i], flex * sin(wave), pitch, 0.21 * flex * cos(wave))
 	var gape := 0.5 + 0.5 * sin(breath)
-	var flare := 0.5 + 0.5 * sin(breath - 1.18)
-	_bend(&"Jaw", 0.0, -gape * (0.033 if resting else 0.139))
+	var flare := 0.5 + 0.5 * sin(breath - 1.18) + 0.28 * kick
+	_bend(&"Jaw", 0.0, -gape * (0.028 + 0.023 * kick if resting else 0.139))
 	_bend(&"GillL", 0.078 * flare)
 	_bend(&"GillR", -0.078 * flare)
-	var fan := 0.054 + 0.16 * effort
-	_bend(&"PectoralL", fan * (0.8 + sin(phase * 0.5)), 0.08 * sin(breath))
-	_bend(&"PectoralR", -fan * (0.8 - sin(phase * 0.5)), -0.08 * sin(breath))
-	_bend(&"PelvicL", fan * (0.45 + cos(phase * 0.5)))
-	_bend(&"PelvicR", -fan * (0.45 - cos(phase * 0.5)))
-	_bend(&"Dorsal", 0.0, 0.05 * cos(breath), fan * sin(phase - 1.0))
-	_bend(&"Soft", 0.0, 0.04 * cos(breath), fan * sin(phase - 2.4))
-	_bend(&"Anal", 0.0, -0.04 * cos(breath), -fan * sin(phase - 2.9))
+	var fan := 0.069 + 0.18 * effort
+	var left := sin(beat * 0.43 + 0.76 * sin(t * 3.65))
+	var right := sin(beat * 0.37 + 0.92 * cos(t * 2.84) + 2.35)
+	_bend(&"PectoralL", fan * (0.93 + left), 0.11 * left - 0.19 * pulse, 0.08 * flare)
+	_bend(&"PectoralR", -fan * (0.93 + right), 0.11 * right - 0.17 * recoil, -0.08 * flare)
+	_bend(&"PelvicL", fan * (0.6 + sin(phase * 0.56)), 0.08 * right + 0.12 * kick)
+	_bend(&"PelvicR", -fan * (0.6 + cos(phase * 0.48)), 0.09 * left - 0.1 * recoil)
+	_bend(&"Dorsal", 0.0, 0.044 * cos(breath) - 0.075 * kick, fan * sin(phase - 1.0))
+	_bend(&"Soft", 0.0, 0.05 * sin(beat * 0.31) - 0.08 * recoil, fan * sin(phase - 2.4))
+	_bend(&"Anal", 0.0, -0.06 * cos(breath - 1.8), -fan * sin(phase - 2.9))

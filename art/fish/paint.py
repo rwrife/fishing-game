@@ -121,7 +121,9 @@ def skin(k, gill, eye, height):
     color = mix(color, [232, 188, 99], .37*spot(fold+.006, y, .01, .59))
     if k == 4:
         color = mix(color, [8, 16, 17], sat((spot(x-gill+.004, y-.15, .041, .13)-.28)*9))
-    color = mix(color, ink, .78*spot(x-ex, y-ey, .045, .35))
+    color = mix(color, ink, .91*spot(x-ex+.005, y-ey-.045, .048, .31))
+    color = mix(color, shoulder, .47*spot(x-.906, y-.26, .112, .36))
+    color = mix(color, ink, .36*spot(x-ex-.019, y-ey+.07, .042, .18))
     color = mix(color, pearl, .4*spot(x-.97, y+.5, .057, .47))
     color = mix(color, ink, .51*spot(x-gill+.077, y+.25, .095, .23))
     color = mix(color, ink, sat(fleck+.23*grain)*.24*cheek)
@@ -129,31 +131,38 @@ def skin(k, gill, eye, height):
     color = mix(color, shoulder, .6*spot(x-.165, y, .055, 1.11))
 
     # Staggered cycloid scales, with raised rims and radial growth lines.
-    density = (73, 78, 81, 71, 66, 145, 69)[k]
-    row = (angle-.6*line)*density*height*1.34 + .06*cloud
-    a = ((x*density + .5*np.floor(row) + .05*fleck) % 1)-.5
+    density = (107, 113, 119, 104, 94, 170, 96)[k]
+    row = (angle-.54*line)*density*height*1.34+.18*cloud+.07*fleck
+    col = x*density+.5*np.floor(row)+.7*noise(8*x, 4*y)+.18*cloud+.05*fleck
+    a = (col % 1)-.5
     b = (row % 1)-.5
-    r = np.sqrt((a-.22)**2 + .77*b*b)
+    silver = noise(np.floor(col), np.floor(row))
+    r = np.sqrt((a-.22)**2 + (.84+.16*silver)*b*b)+.026*grain
     rim = np.exp(-((r-.64)/.059)**2)
-    mask = sat(trunk+.31*cheek)*sat((1.08-abs(y))*4)*sat((.92-x)*22)
-    silver = noise(np.floor(x*density+.5*np.floor(row)), np.floor(row))
-    light = mask*(.088*silver-.186*rim+.14*np.exp(-((r-.54)/.055)**2)+.031*np.sin(r*73))
-    color *= (1+light+.17*rough+.12*grain)[..., None]
-    color += (mask*sat(silver+.2)*sat(b+.23)*48)[..., None]
+    mask = sat(trunk+.22*cheek)*sat((1.02-abs(y))*4)*sat((.91-x)*22)
+    light = mask*(.073*silver-.136*rim+.095*np.exp(-((r-.54)/.055)**2)+.017*np.sin(r*73))
+    color *= (1+light+.16*rough+.084*grain)[..., None]
+    color += (mask*sat(silver+.25)*sat(b+.23))[..., None]*[29, 36, 44]
+    color += (mask*sat(fleck+.2)*sat(grain)*spot(x-.59, y, .41, .56))[..., None]*[16, 21, 29]
     color += spot(x-.56, y-.39, .4, .19)[..., None]*[6, 12, 16]
     canal = (y-line)*height
     pores = sat(np.cos(2*pi*x*70)*1.7)
     color = mix(color, pearl, trunk*spot(x-.52, canal-.0022, .54, .0014)*.52)
     color = mix(color, ink, trunk*spot(x-.52, canal, .58, .0018)*(.31+.54*pores))
-    relief = mask*(.48*rim-.41*r+.17*silver)+.08*grain+.1*fleck-.34*spot(fold, y, .004, .6)
+    relief = mask*(.32*rim-.35*r+.12*silver)+.046*grain+.075*fleck-.32*spot(fold, y, .004, .6)
 
     # Inset atlas: limbal ring, iris fibres and convex, black pupil.
     dy, dx = (np.mgrid[0:208, 0:208]+.5-104)/100
     radius, theta = np.hypot(dx, dy), np.arctan2(dy, dx)
-    fibres = noise(58*theta, radius*7)
-    ring = mix(ink*.58, iris, sat((.95-radius)*14)*(.85+.4*fibres+.34*dy))
-    ring = mix(ring, [255, 222, 154], sat((.043-abs(radius-.58))*26)*.74)
-    ring = mix(ring, [6, 10, 12], sat((.546-radius)*120))
+    fibres = noise(48*theta, radius*6)
+    marble = noise(dx*9, dy*9)+.38*noise(dx*25, dy*25)
+    pupil = (.65, .56, .62, .69, .67, .59, .72)[k]
+    rim = np.hypot(dx-.07, dy-.05)+.038*np.sin(3*theta+k)+.009*fibres-pupil
+    pigment = .75+.32*fibres+.26*marble+.57*dy+.15*np.sin(5*theta+k)
+    ring = mix(ink*.38, iris, sat((1.05-radius)*7)*pigment)
+    ring = mix(ring, [239, 207, 147], sat((.055-abs(rim-.02))*19)*sat(.31+dy+.54*marble))
+    ring = mix(ring, [6, 10, 13], sat(-rim*54))
+    ring *= (1-.63*sat(-1.55*dy-.31))[..., None]
     color[:208, :208] = ring
     relief[:, :213] = 0
     b, a = np.mgrid[0:64, 0:210]
@@ -179,7 +188,7 @@ def fin(k, panel, count):
     base = rgb(colors[k])
     if panel >= 3:
         base = rgb(("c4a571", "bb9059", "d5b67e", "f0741e", "ad8756", "cf9077", "bbb592")[k])
-    tint = .27*mottles+.21*grain+.16*np.sin(2*pi*p)+.34*ray-.26*t+.1*np.cos(140*t)*ray
+    tint = .23*mottles+.16*grain+.15*np.sin(2*pi*p)+.24*ray-.24*t+.1*np.cos(140*t)*ray
     col = base*(1+tint[..., None])
     col = mix(col, [227, 207, 151], .42*ray)
     dark = sat((t-.85+.06*mottles)*12)*.42 + .4*sat((.055-x)*32)
@@ -192,18 +201,26 @@ def fin(k, panel, count):
         col = mix(col, rgb(COLORS[k][2]), sat(1.5-3*t))
     if panel >= 4:
         col = mix(col, rgb(COLORS[k][2]), sat(1-2.4*t)*.76)
+    # Caudal rays carry more pigment than the paired fins; keep the web
+    # between the spines clear. Bake this before mip filtering erases the rays.
+    margin = (.54, .37, .4, .42, .34, .38)[panel]
+    opacity = margin+.32*(1-t)+.41*ray+.12*sat(dark)+.03*mottles
     if k == 5 and panel == 2:
         col = mix(rgb("837564"), rgb("443b32"), t+.2*grain)
         ray *= 0
-    return col, .91*ray + .24*np.cos(p*2*pi) + .08*grain
+        opacity = .93-.14*t
+    return col, .91*ray + .24*np.cos(p*2*pi) + .08*grain, sat(opacity)
 
 
-def save(path, data):
+def save(path, data, opacity=None):
     h, w = data.shape[:2]
-    image = bpy.data.images.new(path.stem, w, h, alpha=False)
+    image = bpy.data.images.new(path.stem, w, h, alpha=opacity is not None)
     image.colorspace_settings.name = 'Non-Color'
     rgba = np.ones((h, w, 4), dtype=np.float32)
     rgba[:, :, :3] = sat(data[::-1])
+    if opacity is not None:
+        image.alpha_mode = 'CHANNEL_PACKED'
+        rgba[:, :, 3] = opacity[::-1]
     image.pixels.foreach_set(rgba.ravel())
     image.file_format = 'WEBP'
     image.filepath_raw = str(path)
@@ -216,13 +233,14 @@ def bake(folder, name, k, gill, eye, height, counts):
     rng = np.random.default_rng(35841+k)
     color = np.empty((1024, 1536, 3))
     relief = np.empty((1024, 1536))
+    opacity = np.ones((1024, 1536))
     color[:640], relief[:640] = skin(k, gill, eye, height)
     for i, count in enumerate(counts):
         x, y = i % 3*512, 640+i//3*192
         tile = np.s_[y:y+192, x:x+512]
-        color[tile], relief[tile] = fin(k, i, count)
+        color[tile], relief[tile], opacity[tile] = fin(k, i, count)
     dy, dx = np.gradient(relief)
     normal = np.stack((-dx, dy, np.full_like(dx, .65)), axis=2)
     normal /= np.linalg.norm(normal, axis=2, keepdims=True)
-    save(folder / (name+'.webp'), color/255)
+    save(folder / (name+'.webp'), color/255, opacity)
     save(folder / (name+'_normal.webp'), .5+.5*normal)
