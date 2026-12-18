@@ -1,7 +1,7 @@
 shader_type spatial;
 render_mode diffuse_burley;
 
-uniform int finish : hint_enum("Graphite", "Cork", "Braid", "EVA");
+uniform int finish : hint_enum("Graphite", "Cork", "Braid", "EVA", "Enamel", "Machined");
 varying vec3 mm;
 
 void vertex() {
@@ -36,8 +36,19 @@ void fragment() {
 		float turn = atan(mm.y, mm.z);
 		float coil = sin(mm.x * 7.1 + turn) * cos(12.0 * turn - mm.x * 0.43);
 		float cavity = 0.61 + 0.35 * smoothstep(0.0, 6.0, 16.4 - abs(mm.x));
-		ALBEDO = base * (0.8 + 0.1 * coil) * cavity;
-		ROUGHNESS = 0.67;
+		float winding = smoothstep(0.67, 1.0, cos(turn * 2.0 + mm.x * 0.31));
+		ALBEDO = base * (0.73 + 0.13 * coil + 0.19 * winding) * cavity;
+		ROUGHNESS = 0.64 - 0.16 * winding;
+	} else if (finish >= 4) {
+		float brushed = grain(mm * vec3(0.25, 1.43, 1.21));
+		float speckle = grain(mm * 1.5);
+		float edge = 1.0 - abs(dot(NORMAL, VIEW));
+		float wear = smoothstep(0.63, 0.95, edge) * smoothstep(0.67, 0.99, brushed);
+		ALBEDO = mix(base * (0.93 + 0.07 * speckle), vec3(0.51, 0.49, 0.43), wear * 0.36);
+		METALLIC = finish == 4 ? 0.36 : 0.77;
+		ROUGHNESS = 0.24 + 0.13 * brushed + 0.12 * wear;
+		CLEARCOAT = finish == 4 ? 0.4 : 0.0;
+		CLEARCOAT_ROUGHNESS = 0.31;
 	} else {
 		ALBEDO = base * (0.93 + 0.14 * grain(mm * 2.2));
 		ROUGHNESS = finish == 2 ? 0.31 : 0.81;

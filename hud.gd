@@ -250,6 +250,9 @@ func boost_zone(bar: Rect2) -> void:
 	draw_rect(Rect2(start, size), Color("ffcf5a"))
 	if game.boost_ready() or game.boost_strength() > 0:
 		draw_rect(Rect2(start, size).grow(3), Color.WHITE, false, 2.5)
+	if game.boost_strength() > 0:
+		var flash := game.boost_strength()
+		draw_rect(Rect2(start, size).grow(4 + 13 * (1.0 - flash)), Color(1.0, 0.84, 0.38, flash), false, 3)
 
 
 func draw_action(pos: Vector2) -> void:

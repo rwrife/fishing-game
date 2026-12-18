@@ -115,7 +115,11 @@ func check_landing() -> void:
 	g.enter(S.LAND)
 	check(river.sounds.players.lift.playing, "Lifting a fish must play the dedicated splash")
 	var lure: Node3D = tackle.lures[g.bait]
-	for i in 78: river._process(1.0 / 60.0)
+	for i in 36: river._process(1.0 / 60.0)
+	var drop: Vector3 = tackle.release_points[0]
+	for i in 41: river._process(1.0 / 60.0)
+	check(not drop.is_zero_approx() and drop == tackle.release_points[0],
+		"A shed bead must keep its release point rather than following the fish")
 	var hook: Vector3 = lure.global_transform * lure.hook
 	check(tackle.support.visible and hook.distance_to(tackle.fish.to_global(Vector3.RIGHT)) < 0.001,
 		"The support hand should arrive while the fish is still hooked")
@@ -195,6 +199,8 @@ func run() -> void:
 	var knob := handle.basis.y
 	river._process(1.0 / 60.0)
 	check(g.state == S.FIGHT and g.held and g.countering, "Multi-touch counter and reel")
+	check(handle.basis.y.is_equal_approx(knob), "The crank should wait until the hand reaches the knob")
+	for i in 12: river._process(1.0 / 60.0)
 	check(knob.signed_angle_to(handle.basis.y, Vector3.LEFT) > 0.0, "Reel must turn counterclockwise from the crank side")
 	for i in 34:
 		river._process(1.0 / 60.0)

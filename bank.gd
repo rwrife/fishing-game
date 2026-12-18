@@ -219,6 +219,11 @@ func woodland() -> void:
 			var height := rng.randf_range(3, 8.8) if layer < 2 else rng.randf_range(3.4, 6.5)
 			height *= 0.94 + 0.34 * noise.get_noise_2d(a * 11, 278 + layer * 61)
 			if absf(a + 90) > 3: grove(trees, a, top - Vector3.UP * 2.36, height, rng.randf() < 0.78)
+			if a > 40 and a < 134:
+				var crown := Geo.polar(deg_to_rad(a + 0.28), radius - 2.8, h - 2.0)
+				var thickness := 1.0 + 0.38 * noise.get_noise_2d(a * 17, 422 + layer * 61)
+				grove(trees, a, crown, 6.3 * thickness, i % 4 == 0)
+				grove(trees, a, crown - Vector3.UP * 4, 7.5 * thickness, i % 5 == 0)
 	for i in 710:
 		var a := rng.randf_range(-148, 148)
 		var d := rng.randf_range(5, 31)

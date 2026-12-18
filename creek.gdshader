@@ -111,6 +111,7 @@ void fragment() {
 		foam = smoothstep(0.791, 1.028, froth + density - mouth * 0.033) * min(0.74, density * 4.0) * (0.38 + bubbles);
 		foam += whitewater * (0.065 + 0.31 * rolls.b) * bubbles;
 		foam *= 1.0 - mouth * 0.046;
+		foam *= 1.0 - smoothstep(0.6, 10.0, p.x + noise.r * 3.6) * (0.66 + 0.28 * bubbles);
 		if (eddy.a > 0.01) {
 			// Backtrace in each vortex's own frame; differential rotation winds the foam inward.
 			vec2 local = eddy.rg * 2.0 - 1.0 + (rolls.rg - 0.5) * 0.076 + noise * 0.15;
@@ -130,7 +131,7 @@ void fragment() {
 	if (impact < 3.6 || disturbance > 0.0) {
 		float power = clamp(splash_power, 0.2, 1.6);
 		float age = min(impact, 3.6);
-		vec2 delta = p - strike - velocity * age * 0.71;
+		vec2 delta = p - strike - velocity * age * 0.71 * (1.0 - 0.34 * mouth);
 		vec2 wash = texture(surface, (delta + strike * 0.32) * 0.74 + slope * 0.21).rg - 0.5;
 		vec2 broken = delta + (slope + wash * 0.23) * (0.16 + age * 0.29);
 		float radius = length(broken);
@@ -144,8 +145,8 @@ void fragment() {
 		float wake = disturbance * exp(-d * 2.67);
 		slope += normalize(trail + 0.00001) * wake * sin(d * 32.0 - clock * 9.4) * 0.44;
 		float foam_radius = (0.17 + 0.39 * smoothstep(0.0, 0.57, age)) * power;
-		vec2 churn_offset = (broken + wash * 0.31 * age) * vec2(0.86, 1.27);
-		float churn = exp(-length(churn_offset) / foam_radius - 1.65 * age) * fade * 2.3 + wake * 0.68;
+		vec2 churn_offset = (broken + wash * (0.16 + 0.32 * age)) * vec2(0.83, 1.34);
+		float churn = exp(-length(churn_offset) / foam_radius - 1.88 * age) * fade * (1.8 + wash.y) + wake * 0.64;
 		vec2 bubbles = texture(surface, delta * 1.16 + slope * 0.58 + clock * 0.068).rg;
 		foam += smoothstep(0.47, 0.93, bubbles.x + churn * 0.3) * min(1.0, churn * 2.2) * (bubbles.y + 0.29);
 		foam += fade * exp(-abs(ring) * 18.0 - age * 1.9) * smoothstep(0.27, 0.82, bubbles.y + wash.x * 0.42);

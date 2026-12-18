@@ -3,7 +3,7 @@ extends Node3D
 const SPECIES := ["largemouth", "smallmouth", "spotted", "perch", "bluegill", "trout", "crappie"]
 const BEAT := [15.4, 17.8, 17.1, 19.6, 21.1, 18.8, 17.3]
 const SPINE := [&"Spine1", &"Spine2", &"Spine3", &"Spine4", &"Peduncle", &"Tail", &"TailTip"]
-const BEND := [0.038, 0.087, 0.145, 0.219, 0.263, 0.345, 0.284]
+const BEND := [0.042, 0.107, 0.181, 0.247, 0.258, 0.303, 0.255]
 
 var species := -1
 var model: Node3D
@@ -93,8 +93,8 @@ func animate(clock: float, resting: bool) -> void:
 		var pitch := (0.32 + 0.21 * kick) * flex * sin(wave * 0.71)
 		if resting:
 			# The hands steady the belly; the free tail hangs, snaps and settles.
-			flex *= smoothstep(-1.0, 3.0, i)
-			pitch = smoothstep(1.0, 4.0, i) * (0.026 + 0.87 * flex * cos(wave - 0.43))
+			flex *= smoothstep(-1.0, 2.6, i)
+			pitch = smoothstep(0.75, 3.7, i) * (0.026 + 0.87 * flex * cos(wave - 0.43))
 		_bend(SPINE[i], flex * sin(wave), pitch, 0.21 * flex * cos(wave))
 	var gape := 0.5 + 0.5 * sin(breath)
 	var flare := 0.5 + 0.5 * sin(breath - 1.18) + 0.28 * kick
@@ -108,6 +108,6 @@ func animate(clock: float, resting: bool) -> void:
 	_bend(&"PectoralR", -fan * (0.93 + right), 0.11 * right - 0.17 * recoil, -0.08 * flare)
 	_bend(&"PelvicL", fan * (0.6 + sin(phase * 0.56)), 0.08 * right + 0.12 * kick)
 	_bend(&"PelvicR", -fan * (0.6 + cos(phase * 0.48)), 0.09 * left - 0.1 * recoil)
-	_bend(&"Dorsal", 0.0, 0.044 * cos(breath) + 0.24 * kick, fan * sin(phase - 1.0))
-	_bend(&"Soft", 0.0, 0.05 * sin(beat * 0.31) + 0.19 * recoil, fan * sin(phase - 2.4))
+	_bend(&"Dorsal", 0.0, 0.06 * cos(breath) + 0.26 * kick + 0.09 * right, fan * sin(phase - 1.0))
+	_bend(&"Soft", 0.0, 0.05 * sin(beat * 0.31) + 0.19 * recoil + 0.12 * left, fan * sin(phase - 2.4))
 	_bend(&"Anal", 0.0, -0.06 * cos(breath - 1.8), -fan * sin(phase - 2.9))

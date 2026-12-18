@@ -38,6 +38,8 @@ var support: Node3D = preload("res://art/support.glb").instantiate()
 var cradle: Node3D = preload("res://art/support.glb").instantiate()
 var fish := Fish.new()
 var lifted := Transform3D.IDENTITY
+var runoff := MultiMeshInstance3D.new()
+var release_points := PackedVector3Array()
 @onready var blank: Skeleton3D = rod.get_node("Skeleton3D")
 @onready var spool: MeshInstance3D = reel.get_node("spool")
 @onready var traveler: MeshInstance3D = reel.get_node("traveler")
@@ -61,10 +63,11 @@ func _ready() -> void:
 			stations.append(i)
 	var shaft: MeshInstance3D = blank.get_node("blank")
 	shaft.lod_bias = 8.0
-	for part: MeshInstance3D in [shaft, reel.get_node("cork"), spool, handle.get_node("rubber")]:
+	for part: MeshInstance3D in [shaft, reel.get_node("cork"), spool, handle.get_node("rubber"),
+			reel.get_node("paint"), reel.get_node("metal"), handle.get_node("metal")]:
 		var finish := ShaderMaterial.new()
 		finish.shader = preload("res://graphite.gdshader")
-		finish.set_shader_parameter("finish", ["blank", "cork", "spool", "rubber"].find(str(part.name)))
+		finish.set_shader_parameter("finish", ["blank", "cork", "spool", "rubber", "paint", "metal"].find(str(part.name)))
 		part.material_override = finish
 	filament.vertex_color_use_as_albedo = true
 	filament.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -87,6 +90,22 @@ func _ready() -> void:
 		mesh.material_override = angler
 		mesh.lod_bias = 8.0
 	add_child(fish)
+	add_child(runoff)
+	runoff.top_level = true
+	runoff.global_transform = Transform3D.IDENTITY
+	runoff.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var bead := SphereMesh.new()
+	bead.rings = 3
+	bead.radial_segments = 6
+	var water := Geo.metal(Color(0.76, 0.88, 0.92, 0.56), 0.28, 0.1)
+	water.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	water.render_priority = 2
+	bead.material = water
+	runoff.multimesh = MultiMesh.new()
+	runoff.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	runoff.multimesh.mesh = bead
+	runoff.multimesh.instance_count = 36
+	release_points.resize(runoff.multimesh.instance_count)
 	for i in LURES.size():
 		var lure := Lure.new(i)
 		rig.add_child(lure)
@@ -108,6 +127,7 @@ func animate(river, dt: float, winding: bool) -> void:
 	var state := game.state
 	filament.albedo_color = river.tint
 	var presenting := state == S.SHOW or (state == S.LAND and t >= ROD_AWAY)
+	runoff.visible = state == S.LAND and t < 1.85
 	rig.visible = not presenting
 	pinch.visible = presenting and game.species <= 2
 	cradle.visible = presenting and not pinch.visible and game.length_cm >= 26
@@ -123,7 +143,7 @@ func animate(river, dt: float, winding: bool) -> void:
 		present(t + Fishing.LANDING_TIME - ROD_AWAY if state == S.SHOW else t - ROD_AWAY)
 		return
 	var breathe := Vector2(5.0 * sin(clock * 1.7), 6.0 * cos(clock * 1.9))
-	var wrist := Vector2(1030, 664) + breathe
+	var wrist := Vector2(1000, 633) + breathe
 	var target := Vector2(585, 203) + breathe * 1.52
 	var scale_to := 1.03
 	var strain := 0.0
@@ -131,11 +151,11 @@ func animate(river, dt: float, winding: bool) -> void:
 	var style := game.cast_style
 	var phase: float = t / Fishing.CAST_TIME[style] if state == S.CAST else 0.0
 	var flick := 0.0
-	if winding:
+	var holding := winding or state in [S.BITE, S.FIGHT] or (reach > 0 and state == S.DRIFT)
+	reach = move_toward(reach, 1.0 if holding else 0.0, dt * (5.5 if holding else 3.9))
+	if winding and reach >= 1.0:
 		crank -= dt * game.crank_speed()
 		wrist += Vector2(5 * sin(crank), 4 * cos(crank))
-	var holding := winding or state == S.FIGHT or (reach > 0 and state in [S.DRIFT, S.BITE])
-	reach = move_toward(reach, 1.0 if holding else 0.0, dt * 3.9)
 	windup = move_toward(windup, 1.0 if state == S.LOAD else 0.0, dt * (3.7 if state == S.LOAD else 5.2))
 	if windup > 0:
 		var lift := smoothstep(0, 1, windup)
@@ -167,8 +187,8 @@ func animate(river, dt: float, winding: bool) -> void:
 			scale_to = 1.09 + hook * 0.0014
 		S.LAND:
 			var lift := smoothstep(0, 0.77, t)
-			wrist += Vector2(138, -256) * lift
-			target += Vector2(198, -622) * lift
+			wrist += Vector2(138, -256) * lift - Vector2(109, 69) * (1.0 - lift)
+			target += Vector2(198, -622) * lift - Vector2(210, 98) * (1.0 - lift)
 			strain = 0.78 * (1 - lift)
 			var lower := smoothstep(SUPPORTED, ROD_AWAY - 0.04, t)
 			wrist += Vector2(137, 882) * lower
@@ -180,7 +200,7 @@ func animate(river, dt: float, winding: bool) -> void:
 	wrist.x = lerpf(720, wrist.x, framing)
 	wrist.y -= 104.0 * (1.0 - smoothstep(0.27, 0.63, framing))
 	target.x = lerpf(720, target.x, framing)
-	var response := 1 - exp(-dt * (25.0 if state in [S.CAST, S.LAND] else 12.0))
+	var response := 1 - exp(-dt * (25.0 if state == S.CAST or (state == S.LAND and t > 0.7) else 12.0))
 	butt = butt.lerp(wrist, response)
 	tip = tip.lerp(target, response)
 	reel_size = lerpf(reel_size, scale_to, response)
@@ -189,9 +209,33 @@ func animate(river, dt: float, winding: bool) -> void:
 	animate_reel(root, aim, flick)
 	var end := animate_rod(water, strain, phase, dt)
 	var contact := animate_bait(end, water, phase, river.last_burst)
+	if runoff.visible: shed_water(t, dt)
 	if support.visible:
 		support_fish(t - SUPPORTED)
 	draw_line(end, contact, phase)
+
+
+func drop_point(i: int, age: float) -> Vector3:
+	return release_points[i] + Vector3(0.23 * cos(i * 2.4), -4.905 * age, 0.08) * age
+
+
+func shed_water(t: float, dt: float) -> void:
+	# Capture each release point once. Detached beads fall in world space
+	# even as the camera and fish swing back toward the angler.
+	for i in runoff.multimesh.instance_count:
+		var age := t - 0.31 - 0.91 * pow(float(i) / runoff.multimesh.instance_count, 1.8)
+		var pose := Transform3D.IDENTITY
+		if age <= 0 or age > 0.63:
+			pose.origin = Vector3.DOWN * 10
+		else:
+			if age <= dt:
+				var x := 0.08 + 0.77 * fposmod(i * 0.618, 1.0)
+				var depth := -0.093 * sin(x * PI)
+				release_points[i] = fish.to_global(Vector3(x, depth, 0.045 * sin(i * 3.4)))
+			pose.origin = drop_point(i, age)
+		var radius := 0.0027 + 0.0014 * sin(i * 7.1)
+		pose.basis = Basis.from_scale(Vector3(radius, radius * (1.6 + 6.5 * maxf(0, age)), radius))
+		runoff.multimesh.set_instance_transform(i, pose)
 
 
 func animate_bait(end: Vector3, water: Vector3, phase: float, burst: float) -> Vector3:
@@ -221,7 +265,7 @@ func animate_bait(end: Vector3, water: Vector3, phase: float, burst: float) -> V
 			var turn := -PI * 0.5 + 1.12 * game.surge_side * smoothstep(0.0, 0.34, game.run)
 			place(fish, contact, Vector3.RIGHT, tilt * game.surge_side, game.length_cm * 0.01, turn + 0.24 * sin(t * 7))
 	elif state == S.LAND:
-		var lift := smoothstep(0, 0.86, t)
+		var lift := smoothstep(-0.07, 0.82, t)
 		var landing := Vector2(472 + sin(t * 5.8) * 63, 191 + cos(t * 8.0) * 30)
 		if game.landing_style == 1:
 			landing = Vector2(520 + sin(t * 7.5) * 120, 268 + sin(t * 5) * 75)
@@ -316,6 +360,9 @@ func draw_line(end: Vector3, contact: Vector3, phase: float) -> void:
 func animate_reel(root: Vector3, aim: Vector3, flick: float) -> void:
 	var axis := Basis.looking_at((aim - root).normalized(), Vector3.UP)
 	var roll := 0.13 + 0.027 * sin(clock * 1.7) - 0.27 * windup - 0.14 * flick
+	if game.boost_strength() > 0.0:
+		var pulse := 1.0 - game.boost / Fishing.BOOST_TIME
+		roll -= 0.085 * sin(TAU * pulse) * (1.0 - pulse)
 	reel.transform = Transform3D(axis * Basis(Vector3.BACK, roll), root)
 	aim_arm(right, 1, -roll * 0.7)
 	var thumb_lift := 0.18 * flick - 0.09 * windup + 0.17 * reach
@@ -325,7 +372,7 @@ func animate_reel(root: Vector3, aim: Vector3, flick: float) -> void:
 	traveler.position.x = 0.012 * sin(crank * 0.41)
 	hand.visible = reach > 0.0
 	if hand.visible:
-		var open := 1.0 - smoothstep(0, 1, reach)
+		var open := 1.0 - smoothstep(0, 0.94, reach)
 		var point := reel.transform * handle.transform * Vector3(-0.027, 0.049, 0)
 		point += Vector3(-0.45, -0.31, 0.21) * open
 		# The paddle swivels around its axle inside the pinched fingers.
@@ -367,8 +414,9 @@ func aim_arm(bones: Skeleton3D, side: float, roll: float) -> void:
 	radial = radial.slide(rest).normalized()
 	var normal := rest.cross(radial)
 	var goal := (frame.basis.inverse() * toward_elbow).normalized()
-	var side_bend := 0.18 * tanh(goal.dot(radial) / 0.18)
-	var flex := 0.34 * tanh(goal.dot(normal) / 0.34)
+	var side_bend := 0.15 * tanh(goal.dot(radial) / 0.15)
+	var flex_limit := 0.205 if bones == right else 0.29
+	var flex := flex_limit * tanh(goal.dot(normal) / flex_limit)
 	var swing := Quaternion(rest, (rest + radial * side_bend + normal * flex).normalized())
 	var wrist_turn := Quaternion(rest, roll * 0.09)
 	var forearm_turn := Quaternion(rest, roll * 0.91)
@@ -399,12 +447,24 @@ func support_anchor() -> Vector3:
 	return anchor
 
 
+func cup_hand(palm: Skeleton3D, approach: float) -> void:
+	# Stagger contact from the index finger to the little finger, keeping
+	# the palm anchored against the body as the fingertips curl behind it.
+	var load := smoothstep(0.14, 2.0, game.weight)
+	for i in 4:
+		var open := smoothstep(0.02, 0.48 + i * 0.13, approach)
+		var finger := palm.find_bone(["Index2", "Middle2", "Ring2", "Pinky2"][i])
+		palm.set_bone_pose_rotation(finger, Quaternion(Vector3.RIGHT, (0.21 + 0.038 * i) * open - 0.075 * load))
+	palm.set_bone_pose_rotation(palm.find_bone("Thumb1"), Quaternion(Vector3.UP, -0.21 * approach))
+
+
 func support_fish(t: float) -> void:
 	var reach_in := 1.0 - smoothstep(-0.37, -0.04, t)
 	var belly := fish.transform * support_anchor() + Vector3(-0.26, -0.41, 0.24) * reach_in
 	var tilt := clampf(-fish.basis.x.normalized().y * 0.45, -0.22, 0.12)
 	place(support, belly, Vector3.ZERO, tilt, 1, -0.14)
 	aim_arm(support.get_node("Skeleton3D"), -1, 0.31 - 0.34 * reach_in)
+	cup_hand(support.get_node("Skeleton3D"), reach_in)
 
 
 func present(t: float) -> void:
@@ -429,10 +489,14 @@ func present(t: float) -> void:
 		var jaw := fish.lip_anchor() - Vector3.RIGHT * 0.028
 		place(pinch, fish.transform * jaw + approach, Vector3.ZERO, -angle * 0.28, 1, 0.04)
 		aim_arm(pinch.get_node("Skeleton3D"), 1, -0.24 + up * 0.23)
+		var fingers: Skeleton3D = pinch.get_node("Skeleton3D")
+		fingers.set_bone_pose_rotation(fingers.find_bone("Thumb2"), Quaternion(Vector3.BACK, -0.26 * take))
+		fingers.set_bone_pose_rotation(fingers.find_bone("Index2"), Quaternion(Vector3.UP, -0.34 * take))
 	elif cradle.visible:
 		# A second palm under the breast supports trout and larger panfish.
 		var breast := Vector3(0.737, fish.belly_anchor().y * 0.97, 0)
 		place(cradle, fish.transform * breast + approach, Vector3.ZERO, angle * 0.45, 1, 0.21)
 		cradle.basis = cradle.basis.scaled_local(Vector3(-1, 1, 1))
 		aim_arm(cradle.get_node("Skeleton3D"), 1, -0.38 + up * 0.32)
+		cup_hand(cradle.get_node("Skeleton3D"), take)
 	support_fish(t)

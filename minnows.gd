@@ -15,6 +15,7 @@ func _ready() -> void:
 	multimesh.instance_count = SCHOOLS.size() * COUNT
 	scales.shader = preload("res://minnows.gdshader")
 	material_override = scales
+	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func swim(i: int, clock: float) -> Vector3:
