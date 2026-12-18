@@ -14,7 +14,7 @@ The original comparison follows a cast from start to catch: reference footage on
 
 Cast a little upstream in the river: the current carries your lure past cover, then slows as it reaches the lake. The power meter shows the predicted landing distance and the local limit: 8 m near the timber, up to 12 m straight upriver, 14 m at the seam and 24 m on the lake. An orange meter indicates shallow water.
 
-With a mouse, point at the water and hold the left button. The ring marks your target and the white marker sweeps back and forth. **Release in the gold band** to hit the ring. Less power lands short; more power casts beyond it. You can adjust your aim while charging.
+With a mouse, point at the water and hold the left button. The ring marks your target and the white marker sweeps back and forth. **Release in the gold band** to hit the ring. Less power lands short; more power casts beyond it. You can adjust your aim while charging. At either camera stop, point at the water beyond the center of the view to cast out to the edge. On touchscreens, tap there with your aiming finger.
 
 On the lake, aim beside the mossy stumps about 15 m out. Timber-loving fish feed here too. Only minnows swim in the very shallow water around your feet. If **Too shallow** appears, reel in and cast farther out.
 

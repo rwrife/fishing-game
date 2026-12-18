@@ -53,6 +53,7 @@ var held := false
 var power := 0.0
 var charge_start := 0.0
 var mouse_target := Vector2.ZERO # World bearing in degrees and range in metres.
+var edge_aim := 0.0
 var cast_yaw := 0.0
 var lure_yaw := 0.0
 var cast_style := 0
@@ -84,10 +85,12 @@ var record := false
 var result := ""
 var rng := RandomNumberGenerator.new()
 var measure_depth: Callable
+var shoreline: Callable
 
 
-func _init(depth_at := Callable()) -> void:
+func _init(depth_at := Callable(), shore_at := Callable()) -> void:
 	measure_depth = depth_at
+	shoreline = shore_at
 	rng.randomize()
 
 
@@ -96,10 +99,14 @@ func habitat(angle: float) -> int:
 
 
 func reach(angle: float) -> float:
+	var limit := 24.0
 	match habitat(angle):
-		Cover.TIMBER: return 8.0 + 4.0 * smoothstep(54.0, 78.0, -angle)
-		Cover.RIFFLE: return 14.0
-		_: return 24.0
+		Cover.TIMBER: limit = 8.0 + 4.0 * smoothstep(54.0, 78.0, -angle)
+		Cover.RIFFLE: limit = 14.0
+	# Past a camera stop the far bank can be closer than the usual cast limit.
+	if absf(angle) > MAX_YAW and shoreline.is_valid():
+		limit = minf(limit, shoreline.call(angle) - 0.35)
+	return limit
 
 
 func near_snags(angle: float, meters: float) -> bool:
@@ -148,12 +155,13 @@ func aim_tip() -> String:
 
 
 func aim_yaw() -> float:
-	return mouse_target.x if mouse_target != Vector2.ZERO else yaw
+	if mouse_target != Vector2.ZERO: return mouse_target.x
+	return edge_aim if edge_aim != 0.0 else yaw
 
 
 func aim_distance() -> float:
 	if mouse_target != Vector2.ZERO: return mouse_target.y
-	return lerpf(MIN_CAST, reach(yaw), power if state == State.LOAD else 0.38)
+	return lerpf(MIN_CAST, reach(aim_yaw()), power if state == State.LOAD else 0.38)
 
 
 func aim_power() -> float:
@@ -173,6 +181,11 @@ func line_yaw() -> float:
 	if state in [State.FIGHT, State.LAND]: return fish_yaw
 	if state in [State.DRIFT, State.BITE]: return lure_yaw
 	return cast_yaw
+
+
+func limit_line(angle: float, initial: float) -> float:
+	# An off-axis cast can drift back into view, but not farther behind the angler.
+	return clampf(angle, minf(-MAX_YAW, initial), maxf(MAX_YAW, initial))
 
 
 func jump_time() -> float:
@@ -200,7 +213,7 @@ func drift(delta: float) -> void:
 	if flow > 0:
 		var current := 0.66 + 0.34 * smoothstep(5.0, 16.0, -point.x)
 		point += Vector2(0.68, -0.21) * current * flow * delta
-		lure_yaw = rad_to_deg(Vector2.UP.angle_to(point))
+		lure_yaw = limit_line(rad_to_deg(Vector2.UP.angle_to(point)), cast_yaw)
 		distance = clampf(point.length(), minf(distance, MIN_CAST), reach(lure_yaw))
 	if held:
 		distance -= delta * 3.35
@@ -223,6 +236,7 @@ func enter(next: State) -> void:
 	age = 0.0
 	if next != State.LOAD:
 		mouse_target = Vector2.ZERO
+		edge_aim = 0.0
 	if next == State.DRIFT:
 		lure_yaw = cast_yaw
 	event.emit(State.keys()[next].to_lower())
@@ -321,7 +335,7 @@ func update(delta: float, steer: float) -> void:
 				if interest >= bite_after:
 					resolve_bite()
 		State.BITE:
-			yaw = lerpf(yaw, lure_yaw, 1.0 - exp(-7.0 * delta))
+			yaw = lerpf(yaw, clampf(lure_yaw, -MAX_YAW, MAX_YAW), 1.0 - exp(-7.0 * delta))
 			if age > BITE_WINDOW:
 				lose("Missed strike")
 		State.FIGHT:
@@ -362,9 +376,10 @@ func fight(delta: float, steer: float) -> void:
 		heading += delta * surge_side * (3.0 if countering else 12.0)
 	else:
 		heading = move_toward(fish_yaw, lure_yaw + sin(age * 2.7) * 6.0, delta * 9.0)
+	heading = limit_line(heading, lure_yaw)
 	if distance <= reach(heading):
-		fish_yaw = clampf(heading, -MAX_YAW, MAX_YAW)
-	yaw = lerpf(yaw, fish_yaw, 1.0 - exp(-2.6 * delta))
+		fish_yaw = heading
+	yaw = lerpf(yaw, clampf(fish_yaw, -MAX_YAW, MAX_YAW), 1.0 - exp(-2.6 * delta))
 	tension = clampf(tension + delta * (pull - (0.02 if held else 0.72)), 0.0, 1.0)
 	if tension <= 0.01 or tension >= 0.99:
 		danger += delta
