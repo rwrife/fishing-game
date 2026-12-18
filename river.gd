@@ -300,6 +300,8 @@ func splash(strength: float, direction := Vector3.ZERO) -> void:
 	if game.state == S.LAND:
 		var size := smoothstep(14.0, 61.0, game.length_cm)
 		sounds.play("lift", lerpf(-5.0, -1.5, size), lerpf(1.16, 0.89, size))
+	elif game.state == S.DRIFT:
+		sounds.play("splash", -19.0, 1.5)
 	else:
 		sounds.play("splash", -12.0 + strength * 6.0, 1.5 - 0.43 * strength)
 

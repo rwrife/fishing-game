@@ -134,11 +134,25 @@ func check_cast_odds() -> void:
 				check(g.state == S.LOST and g.streak == 3 and g.landed == 0, "A blank cast cannot reroll or cost a streak")
 		var rate := bites / 4000.0
 		if spot[0] == 22.0:
-			check(absf(rate - 0.25) < 0.025, "A poor open-water match should draw strikes on about one cast in four")
+			check(absf(rate - 0.30) < 0.025, "A poor open-water match should still draw strikes on about three casts in ten")
 		elif g.weather == Fishing.Weather.SUNSET:
 			check(absf(rate - 0.50) < 0.025 and crappie > bites * 0.6, "Targeting crappie in timber at sunset should reward about half of casts")
 		else:
-			check(rate > 0.29 and rate < 0.41, "Less favorable weather should reduce the bite rate in the same cover")
+			check(rate > 0.34 and rate < 0.42, "Less favorable weather should reduce the bite rate in the same cover")
+
+
+func check_recovery() -> void:
+	var g := Fishing.new()
+	g.distance = 12.0
+	g.enter(S.BITE)
+	for i in 96: g.update(DT, 0)
+	g.action(true)
+	check(g.state == S.FIGHT, "A strike after 1.6 seconds should still hook the fish")
+	g.tension = 1.0
+	for i in 31: g.update(DT, 0)
+	g.action(false)
+	for i in 12: g.update(DT, 0)
+	check(g.state == S.FIGHT and g.danger == 0, "Backing off after half a second at maximum tension should save the line")
 
 
 func check_range() -> void:
@@ -193,6 +207,7 @@ func _initialize() -> void:
 	check_shallows()
 	check_power_reel()
 	check_cast_odds()
+	check_recovery()
 	check_range()
 	check_long_line()
 	var game := Fishing.new()

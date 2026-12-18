@@ -3,6 +3,9 @@ extends Node2D
 const Fishing := preload("res://fishing.gd")
 const Tackle := preload("res://tackle.gd")
 const S := Fishing.State
+const METERS_PER_FOOT := 0.3048
+const CM_PER_INCH := 2.54
+const KG_PER_POUND := 0.45359237
 const BODY := preload("res://fonts/Barlow-SemiBold.ttf")
 const DISPLAY := preload("res://fonts/BarlowCondensed-ExtraBoldItalic.ttf")
 const BOLD := preload("res://fonts/BarlowCondensed-ExtraBold.ttf")
@@ -244,7 +247,7 @@ func draw_game() -> void:
 		var hint := reel_prompt()
 		if game.tension > Fishing.SAFE_HIGH: hint = "EASE OFF!"
 		elif game.tension < Fishing.SAFE_LOW: hint = "SLACK!  REEL IN"
-		tension_meter("%s    /    %.1f m" % [hint, game.distance])
+		tension_meter("%s    /    %s" % [hint, feet(game.distance)])
 		if game.run > 0:
 			var counter := "COUNTER LEFT   <" if game.surge_side > 0 else ">   COUNTER RIGHT"
 			if game.countering: counter = "RUN BLOCKED"
@@ -258,10 +261,18 @@ func draw_game() -> void:
 			text("<  TILT OR DRAG REEL  >" if river.tilt.active else "<  DRAG REEL  >", 91 - margin, height - 188, 32, Color.WHITE, BOLD)
 
 
+func feet(meters: float) -> String:
+	return "%.1f ft" % (meters / METERS_PER_FOOT)
+
+
+func catch_size() -> String:
+	return "%.2f lb     /     %.1f in" % [game.weight / KG_PER_POUND, game.length_cm / CM_PER_INCH]
+
+
 func drift_prompt() -> String:
 	if game.shallow(game.lure_yaw, game.distance): return "TOO SHALLOW    /    REEL IN"
-	if game.held: return "%.1f m    /    RETRIEVING" % game.distance
-	return "%.1f m    /    %s" % [game.distance, "WAIT OR REEL" if narrow else "WAIT OR HOLD TO RETRIEVE"]
+	if game.held: return "%s    /    RETRIEVING" % feet(game.distance)
+	return "%s    /    %s" % [feet(game.distance), "WAIT OR REEL" if narrow else "WAIT OR HOLD TO RETRIEVE"]
 
 
 func reel_prompt() -> String:
@@ -313,12 +324,12 @@ func cast_meter(panel: Rect2) -> void:
 	var hint := "SWIPE TO AIM" if river.mobile else "EDGE TO PAN"
 	if aimed and charging:
 		label = "RELEASE NOW!" if game.on_target() else "RELEASE IN GOLD"
-		hint = "TARGET   %.1f m" % game.aim_distance()
+		hint = "TARGET   " + feet(game.aim_distance())
 	elif not river.mobile and not aimed:
 		hint = "A / D TO AIM" if charging else "HOLD SPACE"
 	tab(panel, INK)
 	text("POWER   %d%%" % roundi(100 * power), left, y, 27, color, BOLD)
-	text("%.1f / %.1f m" % [distance, limit], right, y, 31, Color.WHITE, DISPLAY, HORIZONTAL_ALIGNMENT_RIGHT)
+	text("%.1f / %s" % [distance / METERS_PER_FOOT, feet(limit)], right, y, 31, Color.WHITE, DISPLAY, HORIZONTAL_ALIGNMENT_RIGHT)
 	var bar := Rect2(left, y + 12, right - left, 14)
 	draw_rect(bar, Color("ffffff40"))
 	draw_rect(Rect2(bar.position, Vector2(bar.size.x * power, bar.size.y)), color)
@@ -360,7 +371,7 @@ func draw_result() -> void:
 	tab(Rect2(66, 564, 251, 43), LIME)
 	text("PERSONAL BEST" if game.record else "CATCH  %02d" % game.landed, 96, 596, 27, DARK, DISPLAY)
 	text(Fishing.SPECIES[game.species].name.to_upper(), 58, 686, 79, Color.WHITE, DISPLAY)
-	text("%.2f kg     /     %d cm     /     %s" % [game.weight, game.length_cm, Fishing.BAITS[game.bait]], 73, 744, 31, Color.WHITE)
+	text(catch_size() + "     /     " + Fishing.BAITS[game.bait], 73, 744, 31, Color.WHITE)
 	text("+%d PTS" % game.points, 1366, 626, 66, LIME, DISPLAY, HORIZONTAL_ALIGNMENT_RIGHT)
 	text("%d IN A ROW    /    %d TOTAL" % [game.streak, game.score], 1366, 666, 24, Color.WHITE, BOLD, HORIZONTAL_ALIGNMENT_RIGHT)
 	tab(Rect2(1026, 697, 347, 69), LIME)
@@ -424,7 +435,7 @@ func draw_portrait() -> void:
 			fade(Rect2(0, h - 566, w, 566), Color("02151200"), Color("021512ff"), true)
 			text("PERSONAL BEST" if game.record else "CATCH %02d" % game.landed, 44, h - 364, 34, LIME, DISPLAY)
 			text(Fishing.SPECIES[game.species].name.to_upper(), 40, h - 280, 74, Color.WHITE, DISPLAY)
-			text("%.2f kg     /     %d cm     /     +%d PTS" % [game.weight, game.length_cm, game.points], 46, h - 212, 38)
+			text(catch_size() + "     /     +%d PTS" % game.points, 46, h - 212, 38)
 			tab(Rect2(38, h - 164, w - 76, 103), LIME)
 			text("RELEASE  &  CAST AGAIN", mid, h - 96, 44, DARK, DISPLAY, HORIZONTAL_ALIGNMENT_CENTER)
 			return
@@ -447,7 +458,7 @@ func draw_portrait() -> void:
 		elif game.state == S.FIGHT:
 			var bar := Rect2(66, h - 338, w - 132, 24)
 			tab(Rect2(26, h - 422, w - 52, 134), INK)
-			var label := "EASE OFF!" if game.tension > Fishing.SAFE_HIGH else "%s   /   %.1f m" % [reel_prompt(), game.distance]
+			var label := "EASE OFF!" if game.tension > Fishing.SAFE_HIGH else "%s   /   %s" % [reel_prompt(), feet(game.distance)]
 			if game.run > 0:
 				label = "RUN BLOCKED" if game.countering else ("COUNTER LEFT" if game.surge_side > 0 else "COUNTER RIGHT")
 			text(label, mid, h - 365, 39, Color.WHITE, DISPLAY, HORIZONTAL_ALIGNMENT_CENTER)
