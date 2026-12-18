@@ -39,6 +39,7 @@ var cradle: Node3D = preload("res://art/support.glb").instantiate()
 var fish := Fish.new()
 var lifted := Transform3D.IDENTITY
 var last_swim := Basis.IDENTITY
+var lift_pull := Vector2.ZERO
 var runoff := MultiMeshInstance3D.new()
 var release_points := PackedVector3Array()
 @onready var blank: Skeleton3D = rod.get_node("Skeleton3D")
@@ -139,6 +140,7 @@ func animate(river, dt: float, winding: bool) -> void:
 		fish.set_species(game.species)
 	if state == S.FIGHT:
 		lifted = Transform3D.IDENTITY
+		lift_pull = Vector2.ZERO
 	if fish.visible:
 		fish.animate(clock, presenting or (state == S.LAND and t >= SUPPORTED))
 	if presenting:
@@ -189,9 +191,18 @@ func animate(river, dt: float, winding: bool) -> void:
 			scale_to = 1.09 + hook * 0.0014
 		S.LAND:
 			var lift := smoothstep(0, 0.77, t)
+			# Follow the hanging mass, not the hook alone. The last frame's
+			# center provides a short lag without feeding back into the fish.
+			var load := smoothstep(0.35, 0.73, t) * (1.0 - smoothstep(0.98, SUPPORTED, t))
+			var center := fish.transform * Vector3(0.5, 0, 0)
+			var offset := Vector2(center.x + 0.22 * framing, -center.y - 0.025)
+			var pull := offset.limit_length(0.21) * (108.0 + 87.0 * smoothstep(0.1, 2.0, game.weight))
+			lift_pull = lift_pull.lerp(pull * load, 1.0 - exp(-dt * 14.0))
 			wrist += Vector2(138, -256) * lift - Vector2(109, 69) * (1.0 - lift)
 			target += Vector2(32, -516) * lift - Vector2(210, 98) * (1.0 - lift)
-			strain = 0.78 * (1 - lift)
+			wrist += lift_pull
+			target += lift_pull * 2.3
+			strain = 0.78 * (1 - lift) + load * (0.064 + 0.04 * game.weight)
 			var lower := smoothstep(SUPPORTED, ROD_AWAY - 0.04, t)
 			wrist += Vector2(137, 882) * lower
 			target += Vector2(1090, 1550) * lower
@@ -373,6 +384,7 @@ func animate_reel(root: Vector3, aim: Vector3, flick: float) -> void:
 	if game.state == S.LAND:
 		# Roll the reel inward as the elbow lifts, then level it as the lure drops.
 		roll += 0.36 * smoothstep(0.12, 0.78, game.age) * (1.0 - smoothstep(1.04, 1.67, game.age))
+		roll += 0.0028 * lift_pull.x
 	if game.boost_strength() > 0.0:
 		var pulse := 1.0 - game.boost / Fishing.BOOST_TIME
 		roll -= 0.085 * sin(TAU * pulse) * (1.0 - pulse)
