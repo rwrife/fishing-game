@@ -6,6 +6,7 @@ const Peninsula := preload("res://peninsula.gd")
 const Fishing := preload("res://fishing.gd")
 const Minnows := preload("res://minnows.gd")
 const RAIN_COUNT := 520
+const MIRROR_MARGIN := 1.13
 
 var bank := Bank.new()
 var minnows := Minnows.new()
@@ -32,6 +33,7 @@ func _ready() -> void:
 	environment.fog_enabled = true
 	environment.fog_sky_affect = 0.0
 	environment.fog_density = 0.004
+	environment.fog_sun_scatter = 0.025
 	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	environment.tonemap_exposure = 0.92
 	environment.tonemap_white = 2.7
@@ -64,9 +66,12 @@ func _ready() -> void:
 	reflection.add_child(mirror)
 	lake.shader = preload("res://creek.gdshader")
 	lake.set_shader_parameter("reflection", reflection.get_texture())
+	lake.set_shader_parameter("mirror_margin", MIRROR_MARGIN)
 	lake.set_shader_parameter("surface", preload("res://art/surface.png"))
+	lake.set_shader_parameter("waves", preload("res://art/wavelets.png"))
+	lake.set_shader_parameter("wakes", ImageTexture.create_from_image(bank.wakes))
 	var plane := PlaneMesh.new()
-	plane.size = Vector2(290, 290)
+	plane.size = Vector2(510, 290)
 	Geo.surface(self, plane, lake).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	motes(rain, RAIN_COUNT, Color(0.62, 0.73, 0.82, 0.48))
 	bobber = Geo.surface(self, SphereMesh.new(), Geo.metal(Color("fc5729")))
@@ -101,20 +106,30 @@ func animate(river, point: Vector3, hit: Vector3) -> void:
 	var weather: Vector3 = river.weather
 	var camera: Camera3D = river.camera
 	var window := get_viewport().get_visible_rect().size
-	reflection.size = Vector2i(roundi(360 * window.x / window.y), 360)
-	mirror.fov = camera.fov
+	var size := (window * minf(360.0 / window.y, 704.0 / window.x)).round()
+	if Vector2i(size) != reflection.size: reflection.size = Vector2i(size)
+	mirror.fov = rad_to_deg(2.0 * atan(tan(deg_to_rad(camera.fov * 0.5)) * MIRROR_MARGIN))
 	mirror.position = camera.position * Vector3(1, -1, 1)
 	mirror.rotation = camera.rotation * Vector3(-1, 1, -1)
 	var sun: DirectionalLight3D = river.get_node("Sun")
-	sun.rotation_degrees = Vector3(-54 + weather.z * 47, 46 + 40 * weather.z, 0)
-	sun.light_energy = 1.43 - weather.y * 1.11 - weather.x * 0.72 - weather.z * 0.52
-	environment.ambient_light_color = Color("bdcee1").lerp(Color("b8a2a3"), weather.z)
-	environment.fog_light_color = Color("c2d9ea").lerp(Color("ffb875"), weather.z)
-	environment.fog_density = 0.0008 + weather.x * 0.031 + weather.y * 0.014
+	sun.rotation_degrees = Vector3(-54 + weather.z * 47.8, 12 + 101 * weather.z, 0)
+	sun.light_energy = 1.52 - weather.y * 1.26 - weather.x * 0.86 - weather.z * 0.39
+	environment.ambient_light_color = Color("b8cce4").lerp(Color("c5b6c4"), weather.z)
+	environment.ambient_light_energy = 0.60 + weather.x * 0.04 - weather.z * 0.04
+	var haze := Color("adc9e0").lerp(Color("d6e3e6"), weather.x).lerp(Color("9eb3c6"), weather.y)
+	environment.fog_light_color = haze.lerp(sun.light_color * Color("eccecd"), weather.z)
+	environment.fog_density = 0.00145 + weather.x * 0.015 + weather.y * 0.0068 + weather.z * 0.0011
 	for mat in [lake, sky]:
 		mat.set_shader_parameter("sun", sun.basis.z)
+		mat.set_shader_parameter("sun_color", sun.light_color)
+		mat.set_shader_parameter("haze", environment.fog_light_color)
 		mat.set_shader_parameter("weather", weather)
+	lake.set_shader_parameter("fog_density", environment.fog_density)
+	bank.canopy.set_shader_parameter("haze", environment.fog_light_color)
+	bank.ground.set_shader_parameter("haze", environment.fog_light_color)
 	bank.foliage.set_shader_parameter("wind", weather.y + weather.x * 0.19)
+	bank.ground.set_shader_parameter("clock", clock)
+	bank.ground.set_shader_parameter("sunlight", 1.0 - weather.x * 0.8 - weather.y - weather.z * 0.86)
 	var active: bool = river.game.state in [river.S.BITE, river.S.DRIFT, river.S.FIGHT]
 	var fighting: bool = river.game.state == river.S.FIGHT
 	lake.set_shader_parameter("clock", clock)

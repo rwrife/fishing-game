@@ -2,18 +2,26 @@ shader_type sky;
 
 uniform sampler2D noise_map : repeat_enable, filter_linear_mipmap;
 uniform vec3 sun;
+uniform vec3 sun_color : source_color;
+uniform vec3 haze : source_color;
 uniform vec3 weather;
 
 void sky() {
 	float h = max(EYEDIR.y, 0.0);
-	vec3 horizon = mix(vec3(0.88, 0.94, 0.99), vec3(1.16, 0.60, 0.27), weather.z);
-	vec3 zenith = mix(vec3(0.20, 0.49, 0.82), vec3(0.19, 0.26, 0.5), weather.z);
-	vec3 sky_color = mix(horizon, zenith, pow(h, 0.45));
-	vec2 uv = EYEDIR.xz * 0.055 / (h + 0.04) + vec2(TIME * 0.001, 0.0);
-	float cloud = texture(noise_map, uv).r * 0.65 + texture(noise_map, uv * 2.3).r * 0.24 + texture(noise_map, uv * 1.3).g * 0.11;
-	sky_color = mix(sky_color, horizon * 1.2, smoothstep(0.51, 0.68, cloud));
 	float s = max(0.0, dot(EYEDIR, sun));
-	sky_color += vec3(1.0, 0.81, 0.49) * (0.64 * pow(s, 46.0) + 0.69 * smoothstep(0.99982, 0.99987, s));
-	sky_color = mix(sky_color, vec3(0.43, 0.52, 0.6) * (0.74 + 0.63 * cloud), weather.y);
-	COLOR = mix(sky_color, vec3(0.8, 0.86, 0.89), weather.x * 0.77);
+	vec3 horizon = mix(haze * vec3(1.32, 1.2, 1.13), sun_color * sun_color * vec3(1.2, 0.97, 0.94), weather.z);
+	vec3 zenith = mix(vec3(0.13, 0.40, 0.75), vec3(0.23, 0.32, 0.53), weather.z);
+	vec3 sky_color = mix(horizon, zenith, 1.0 - exp(-h * 5.1));
+	vec2 uv = EYEDIR.xz * 0.032 / (h + 0.045) + vec2(-TIME * 0.00085, 0.0);
+	vec2 cumulus = texture(noise_map, uv).rg;
+	float mist = texture(noise_map, uv * 3.7 + cumulus * 0.06).r;
+	float cloud = dot(cumulus, vec2(0.61, 0.26)) + mist * 0.13;
+	float density = smoothstep(0.48, 0.68, cloud + weather.y * 0.16);
+	vec3 shade = mix(vec3(0.69, 0.77, 0.86), vec3(0.59, 0.41, 0.44), weather.z);
+	sky_color = mix(sky_color, mix(horizon * 1.15, shade, smoothstep(0.55, 0.82, cloud)), density);
+	sky_color += sun_color * sun_color * (0.39 * pow(s, 9.0) + 1.12 * pow(s, 210.0));
+	sky_color += sun_color * 4.0 * smoothstep(0.99992, 0.99998, s);
+	sky_color = mix(sky_color, haze * (1.21 - 0.71 * cloud - h * 0.27), weather.y);
+	sky_color = mix(sky_color, haze * 1.03, weather.x * 0.83);
+	COLOR = mix(haze, sky_color, smoothstep(0.0, 0.039, h));
 }

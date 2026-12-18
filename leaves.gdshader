@@ -3,20 +3,32 @@ render_mode cull_disabled, diffuse_lambert_wrap;
 
 uniform sampler2D shoots : source_color, filter_linear_mipmap;
 uniform float wind;
-varying float shade;
+uniform bool backdrop = false;
+uniform vec3 haze : source_color;
+varying vec3 shade;
+varying float mist;
 
 void vertex() {
 	vec3 p = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	float gust = sin(p.x * 0.87 + TIME * 1.75) * cos(p.z + TIME * 0.7);
-	shade = 0.8 + 0.18 * sin(dot(p, vec3(1.98, 0.69, 0.95))) + 0.23 * smoothstep(0.16, 3.0, p.y);
-	VERTEX.x += (gust + 0.16 * sin(p.y * 5.0 + TIME * 4.3)) * (0.035 + 0.11 * wind);
+	mist = smoothstep(40.0, 221.0, -p.x);
+	if (backdrop) {
+		shade = vec3(1.28, 1.23, 1.08);
+	} else {
+		float gust = sin(p.x * 0.87 + TIME * 1.75) * cos(p.z + TIME * 0.7);
+		float phase = dot(MODEL_MATRIX[3].xz, vec2(1.57, 4.14));
+		float sunlit = 0.77 + 0.17 * sin(dot(p, vec3(1.98, 0.69, 0.95))) + 0.38 * smoothstep(0.2, 5.0, p.y);
+		shade = mix(vec3(0.86, 0.96, 0.97), vec3(1.31, 1.04, 0.72), 0.5 + 0.5 * cos(phase)) * sunlit;
+		float flex = 1.0 - fract(UV.y * 2.0);
+		VERTEX.x += (gust + 0.22 * sin(p.y * 5.0 + TIME * 4.3)) * (0.052 + 0.15 * wind) * flex;
+	}
 }
 
 void fragment() {
 	vec4 leaf = texture(shoots, UV);
-	if (leaf.a < 0.39) { discard; }
-	ALBEDO = leaf.rgb * COLOR.rgb * vec3(1.21, 1.13, 0.89) * shade;
+	if (leaf.a < 0.42) { discard; }
+	ALBEDO = leaf.rgb * COLOR.rgb * shade * (1.0 - mist);
+	EMISSION = haze * mist * 0.86;
 	ROUGHNESS = 0.83;
-	SPECULAR = 0.17;
-	BACKLIGHT = ALBEDO * vec3(0.86, 0.82, 0.33);
+	SPECULAR = backdrop ? 0.0 : 0.09;
+	BACKLIGHT = backdrop ? vec3(0.0) : ALBEDO * vec3(0.55, 0.48, 0.32);
 }
