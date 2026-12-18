@@ -33,10 +33,9 @@ var sprays: Array[Splash] = [Splash.new(), Splash.new(), Splash.new()]
 var water_point := Vector3.ZERO
 var steering := 0.0
 var pointer := Vector2.ZERO
-var mouse_aim := false
 var touch_side := 0.0
 var held_action := false
-var last_look := 0.0
+var last_look := -INF
 var last_burst := 0.0
 var controls_age := 0.0
 var mobile := DisplayServer.is_touchscreen_available()
@@ -69,6 +68,7 @@ func start() -> void:
 	guide = false
 	controls_age = 0.0
 	held_action = false
+	last_look = -INF
 	look_finger = -1
 	action_finger = -1
 	var heading := game.yaw
@@ -87,13 +87,18 @@ func toggle_pause() -> void:
 		look_finger = -1
 		action_finger = -1
 		touch_side = 0
-		mouse_aim = false
+		game.mouse_target = Vector2.ZERO
+		last_look = -INF
 		if game.state == S.LOAD:
 			game.enter(S.READY)
 		game.held = false
 
 
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_MOUSE_EXIT:
+		pointer = Vector2.INF
+		last_look = -INF
+		if game.state == S.READY: game.mouse_target = Vector2.ZERO
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and not title and not paused:
 		guide = false
 		toggle_pause()
@@ -101,7 +106,8 @@ func _notification(what: int) -> void:
 
 func touch(e: InputEventScreenTouch) -> void:
 	mobile = true
-	mouse_aim = false
+	game.mouse_target = Vector2.ZERO
+	last_look = -INF
 	pointer = hud.to_local(e.position)
 	if not e.pressed:
 		if e.index == action_finger:
@@ -144,12 +150,17 @@ func _input(e: InputEvent) -> void:
 		if not title and not paused and not guide:
 			if game.state == S.FIGHT:
 				touch_side = clampf((pointer.x - 720.0) / 320.0, -1.0, 1.0)
-			elif e.button_mask & MOUSE_BUTTON_MASK_RIGHT or e.button_mask & MOUSE_BUTTON_MASK_LEFT:
-				mouse_aim = false
+			elif e.button_mask & MOUSE_BUTTON_MASK_RIGHT or (game.state == S.DRIFT and e.button_mask & MOUSE_BUTTON_MASK_LEFT):
+				game.mouse_target = Vector2.ZERO
+				last_look = -INF
 				if game.state in [S.READY, S.LOAD, S.DRIFT]:
 					game.yaw = clampf(game.yaw + e.relative.x * 0.145, -90, 90)
-			else:
-				mouse_aim = true
+			elif game.state in [S.READY, S.LOAD]:
+				if game.state == S.READY and hud.over_control(pointer):
+					game.mouse_target = Vector2.ZERO
+				else:
+					aim_mouse()
+			elif game.state == S.DRIFT:
 				last_look = clock
 		return
 	if e is InputEventKey and not e.echo and e.pressed:
@@ -171,7 +182,8 @@ func _input(e: InputEvent) -> void:
 				KEY_E: game.select_bait(game.bait + 1)
 				KEY_1, KEY_2, KEY_3: game.select_bait(e.keycode - KEY_1)
 				KEY_A, KEY_D, KEY_LEFT, KEY_RIGHT:
-					mouse_aim = false
+					game.mouse_target = Vector2.ZERO
+					last_look = -INF
 					touch_side = 0.0
 	var button: bool = e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT
 	var key: bool = e is InputEventKey and not e.echo and e.keycode == KEY_SPACE
@@ -184,6 +196,9 @@ func _input(e: InputEvent) -> void:
 		return
 	if not e.pressed:
 		if held_action:
+			if button and game.state == S.LOAD and game.mouse_target != Vector2.ZERO:
+				pointer = hud.to_local(e.position)
+				aim_mouse()
 			game.action(false)
 			held_action = false
 		return
@@ -194,8 +209,26 @@ func _input(e: InputEvent) -> void:
 	elif title:
 		start()
 	else:
+		if game.state == S.READY:
+			if button: aim_mouse()
+			else: game.mouse_target = Vector2.ZERO
 		held_action = true
 		game.action(true)
+
+
+func aim_mouse() -> void:
+	var screen_point: Vector2 = hud.to_global(pointer)
+	if not get_viewport().get_visible_rect().has_point(screen_point): return
+	var ray := camera.project_ray_normal(screen_point)
+	var angle := clampf(rad_to_deg(atan2(ray.x, -ray.z)), -Fishing.MAX_YAW, Fishing.MAX_YAW)
+	var limit := game.reach(angle)
+	# The water is the y=0 plane. Above the horizon, use the longest legal cast.
+	var distance := limit
+	if ray.y < 0:
+		distance = clampf(camera.global_position.y * Vector2(ray.x, ray.z).length() / -ray.y, Fishing.MIN_CAST, limit)
+	game.mouse_target = Vector2(angle, distance)
+	if game.state == S.LOAD:
+		game.power = inverse_lerp(Fishing.MIN_CAST, limit, distance)
 
 
 func on_event(key: String) -> void:
@@ -292,8 +325,9 @@ func _process(delta: float) -> void:
 	elif steering == 0.0:
 		if game.state == S.FIGHT:
 			steering = touch_side
-		elif mouse_aim and clock - last_look < 1.4:
-			steering = signf(pointer.x - 720) * smoothstep(499.0, 702.0, absf(pointer.x - 720) - hud.margin)
+		elif pointer.is_finite() and (game.mouse_target != Vector2.ZERO or (game.state == S.DRIFT and clock - last_look < 1.4)):
+			var side: float = (pointer.x - 720.0) / (720.0 + hud.margin)
+			steering = signf(side) * smoothstep(0.76, 0.99, absf(side))
 	game.update(dt, steering)
 	if game.state == S.FIGHT and game.run > 0 and last_burst >= game.jump_time() and last_burst - dt < game.jump_time():
 		splash(0.64 + game.length_cm * 0.013, run_spray())
@@ -302,6 +336,8 @@ func _process(delta: float) -> void:
 	$Sun.light_color = tint
 	var winding := game.held and game.state in [S.FIGHT, S.DRIFT]
 	update_camera(dt)
+	if game.mouse_target != Vector2.ZERO and pointer.is_finite():
+		aim_mouse()
 	sounds.ambience(dt, weather, camera)
 	water_point = Geo.polar(deg_to_rad(game.line_yaw()), game.distance)
 	tackle.animate(self, dt, winding)

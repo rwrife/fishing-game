@@ -21,6 +21,67 @@ func tap(index: int, point: Vector2, down: bool) -> void:
 	river._input(event)
 
 
+func move_mouse(point: Vector2, dragging := false) -> void:
+	var motion := InputEventMouseMotion.new()
+	motion.position = point
+	motion.relative = point - river.hud.to_global(river.pointer)
+	motion.button_mask = MOUSE_BUTTON_MASK_LEFT if dragging else 0
+	river._input(motion)
+
+
+func mouse_button(point: Vector2, pressed: bool) -> void:
+	var button := InputEventMouseButton.new()
+	button.button_index = MOUSE_BUTTON_LEFT
+	button.position = point
+	button.pressed = pressed
+	river._input(button)
+
+
+func check_mouse_aim() -> void:
+	var g: Fishing = river.game
+	g.yaw = 0
+	river._process(0.0)
+	var first := Vector2(490, 390)
+	move_mouse(first)
+	river._process(0.016)
+	var target: Vector2 = river.project(g.aim_yaw(), g.aim_distance())
+	check(target.distance_to(first) < 1 and g.yaw == 0, "Pointing at water should move the target, not the camera")
+	mouse_button(first, true)
+	var second := Vector2(920, 480)
+	move_mouse(second, true)
+	for i in 36: river._process(1.0 / 60.0)
+	target = river.project(g.aim_yaw(), g.aim_distance())
+	check(target.distance_to(second) < 1 and g.yaw == 0, "Dragging during a cast must keep the target under the mouse")
+	mouse_button(second, false)
+	check(g.state == S.CAST and river.project(g.cast_yaw, g.cast_distance).distance_to(second) < 1,
+		"The released cast must land on the displayed point")
+	var bearing := g.cast_yaw
+	move_mouse(Vector2(5, 380))
+	river._process(0.05)
+	check(g.cast_yaw == bearing, "Mouse motion after release must not move the cast")
+	g.enter(S.READY)
+	g.yaw = -65
+	river._process(0.0)
+	move_mouse(Vector2(1370, 64))
+	river._process(0.1)
+	check(g.yaw == -65, "Hovering over pause must not pan the river")
+	move_mouse(Vector2(1438, 375))
+	for i in 16: river._process(0.1)
+	check(g.yaw > 44, "A stationary pointer at the right edge must keep panning beyond 1.4 seconds")
+	var heading := g.yaw
+	move_mouse(Vector2(720, 380))
+	river._process(0.1)
+	check(g.yaw == heading, "Returning from the edge should stop the pan")
+	mouse_button(Vector2(720, 380), true)
+	move_mouse(Vector2(2, 380), true)
+	for i in 22: river._process(0.1)
+	check(g.yaw == -90 and g.aim_yaw() == -90, "Dragging to the left edge should pan and respect the casting limit")
+	move_mouse(Vector2(720, 5), true)
+	check(is_equal_approx(g.aim_distance(), g.reach(g.aim_yaw())), "A pointer above the horizon should use full reach")
+	mouse_button(Vector2(720, 5), false)
+	river.start()
+
+
 func check_finger_lengths() -> void:
 	var tackle: Node3D = river.tackle
 	var grip: Skeleton3D = tackle.grip.get_node("Skeleton3D")
@@ -175,6 +236,7 @@ func run() -> void:
 	check_sun()
 	check_wild_rise()
 	check_landing()
+	check_mouse_aim()
 	g = river.game
 	tap(1, Vector2(103, 720), true)
 	tap(1, Vector2(103, 720), false)
