@@ -2,7 +2,7 @@
 
 Fish from a gravel point where Cedar Creek meets the lake. Turn left for river timber, cast straight ahead into the current seam, or turn right for open lake water. The title screen runs a live fishing demo; **Start Fishing** hands you the rod.
 
-Cast a little upstream in the river: the current carries your lure past cover, then slows as it reaches the lake. The cast limit varies from 8 m near the timber to 14 m at the seam and 24 m on the lake. Watch the line and the ripples to follow your lure.
+Cast a little upstream in the river: the current carries your lure past cover, then slows as it reaches the lake. The power meter shows the predicted landing distance and the local limit: 8 m near the timber, up to 12 m straight upriver, 14 m at the seam and 24 m on the lake. An orange meter indicates shallow water.
 
 On the lake, aim beside the mossy stumps about 15 m out. Timber-loving fish feed here too. Only minnows swim in the very shallow water around your feet. If **Too shallow** appears, reel in and cast farther out.
 
@@ -38,15 +38,17 @@ Press **F** for fullscreen or **H** to hide the HUD.
 
 When **Strike** flashes, press again to set the hook. Reel in short bursts to keep tension in the green. Ease off before the line snaps, then press again as the marker falls into the gold band for a **Power Reel** burst. Steer against a run to keep the fish from taking line. Heavier fish, time in the safe zone and consecutive catches increase your score.
 
-| Target | Length | Lure | Cover | Conditions |
+Each cast gets **one chance at a bite** after the lure spends enough time in fishable water. Odds range from 25% for a poor match to 50% for an ideal one. The lure panel suggests a bait or target species as you aim. The fish respond to where the lure has drifted and the weather at the time of the bite. A blank cast doesn't break your streak. Once a fish strikes, hooking and landing it are up to you.
+
+| Target | Length | Lure | Preferred water and range | Conditions |
 | --- | --- | --- | --- | --- |
-| Largemouth bass | 23–56 cm | Craw jig | River timber | Clear or golden hour |
-| Smallmouth bass | 21–49 cm | Silver minnow | Current seam | Morning mist |
-| Spotted bass | 20–44 cm | Firetail spinner | Open lake | Rain |
-| Yellow perch | 16–36 cm | Silver minnow | Open lake | Clear |
-| Bluegill | 14–29 cm | Firetail spinner | River timber | Clear |
-| Rainbow trout | 25–61 cm | Firetail spinner | Current seam | Morning mist or rain |
-| Black crappie | 18–39 cm | Silver minnow | River timber | Golden hour |
+| Largemouth bass | 23–56 cm | Craw jig | River timber or mossy stumps, 6–16 m | Clear or golden hour |
+| Smallmouth bass | 21–49 cm | Silver minnow | Current seam, 6–10 m | Morning mist |
+| Spotted bass | 20–44 cm | Firetail spinner | Open lake, 16–24 m | Rain |
+| Yellow perch | 16–36 cm | Silver minnow | Open lake, 7–13 m | Clear |
+| Bluegill | 14–29 cm | Firetail spinner | River timber, 4.5–6 m | Clear |
+| Rainbow trout | 25–61 cm | Firetail spinner | Current seam, 10–14 m | Morning mist or rain |
+| Black crappie | 18–39 cm | Silver minnow | Mossy stumps, 12–18 m | Golden hour |
 
 These combinations improve the odds but don't guarantee a bite. Weather also cycles between casts.
 

@@ -37,7 +37,6 @@ var touch_side := 0.0
 var held_action := false
 var last_look := -INF
 var last_burst := 0.0
-var controls_age := 0.0
 var mobile := DisplayServer.is_touchscreen_available()
 var action_finger := -1
 var look_finger := -1
@@ -66,7 +65,8 @@ func start() -> void:
 	title = false
 	paused = false
 	guide = false
-	controls_age = 0.0
+	lean = Vector3.ZERO
+	zoom = 1.0
 	held_action = false
 	last_look = -INF
 	look_finger = -1
@@ -155,7 +155,7 @@ func _input(e: InputEvent) -> void:
 				last_look = -INF
 				if game.state in [S.READY, S.LOAD, S.DRIFT]:
 					game.yaw = clampf(game.yaw + e.relative.x * 0.145, -90, 90)
-			elif game.state in [S.READY, S.LOAD]:
+			elif game.state == S.READY or (game.state == S.LOAD and game.mouse_target != Vector2.ZERO):
 				if game.state == S.READY and hud.over_control(pointer):
 					game.mouse_target = Vector2.ZERO
 				else:
@@ -228,7 +228,7 @@ func aim_mouse() -> void:
 		distance = clampf(camera.global_position.y * Vector2(ray.x, ray.z).length() / -ray.y, Fishing.MIN_CAST, limit)
 	game.mouse_target = Vector2(angle, distance)
 	if game.state == S.LOAD:
-		game.power = inverse_lerp(Fishing.MIN_CAST, limit, distance)
+		game.power = game.aim_power()
 
 
 func on_event(key: String) -> void:
@@ -236,7 +236,6 @@ func on_event(key: String) -> void:
 		"cast": sounds.play("cast", -4, [1.12, 0.91, 1.27][game.cast_style])
 		"load", "weather", "select":
 			sounds.play("click")
-			controls_age = 0
 		"drift": splash(0.49, Geo.polar(deg_to_rad(game.cast_yaw), 0.92))
 		"bite":
 			splash(0.68)
@@ -316,7 +315,6 @@ func _process(delta: float) -> void:
 		return
 	var dt := minf(0.1, delta)
 	clock += dt
-	controls_age += dt
 	splash_time += dt
 	last_burst += dt
 	steering = float(Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)) - float(Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT))
@@ -352,8 +350,9 @@ func update_camera(dt: float) -> void:
 	var follow := Vector3.ZERO
 	match game.state:
 		S.LOAD:
-			kick = -4.0 * game.power
-			follow = Vector3(-0.021, 0.043, -0.026) * game.power
+			if game.mouse_target == Vector2.ZERO:
+				kick = -4.0 * game.power
+				follow = Vector3(-0.021, 0.043, -0.026) * game.power
 		S.CAST:
 			kick = 23 * sin(game.age * 9.4) * exp(-game.age * 3.2)
 			follow = Vector3(0.031, -0.042, 0.035) * sin(game.age / Fishing.CAST_TIME[game.cast_style] * PI)
@@ -371,13 +370,16 @@ func update_camera(dt: float) -> void:
 			kick = 14.0 * cos(game.age * 4.0) * lift
 			follow = Vector3(0.09, -0.087, -0.049) * cos(game.age * 2.2) * lift
 		S.SHOW: focus = 0.05
-	lean = lean.lerp(follow, 1.0 - exp(-dt * 5.6))
-	pitch = 3.3 * sin(clock * 1.7) + kick
-	roll = 0.009 * sin(clock * 1.1) + 0.006 * cos(clock * 2.2) + kick * 0.001
-	zoom = lerpf(zoom, 1 + focus, 1.0 - exp(-5 * dt))
+	# Hold the sightline still while pointing; head bob otherwise changes
+	# the measured landing distance even when the mouse is stationary.
+	if game.mouse_target == Vector2.ZERO:
+		lean = lean.lerp(follow, 1.0 - exp(-dt * 5.6))
+		zoom = lerpf(zoom, 1 + focus, 1.0 - exp(-5 * dt))
+		pitch = 3.3 * sin(clock * 1.7) + kick
+		roll = 0.009 * sin(clock * 1.1) + 0.006 * cos(clock * 2.2) + kick * 0.001
+		camera.position.y = Geo.HEIGHT + sin(clock * 1.7) * 0.004
 	var yaw := clampf(deg_to_rad(game.yaw) + lean.y, -PI / 2, PI / 2)
 	camera.rotation = Vector3(Geo.PITCH - pitch * 0.0019 - lean.x, -yaw, -roll - lean.z)
-	camera.position.y = Geo.HEIGHT + sin(clock * 1.7) * 0.004
 	camera.fov = 52.0 / zoom
 
 

@@ -8,15 +8,21 @@ const BAITS := ["Craw jig", "Silver minnow", "Firetail spinner"]
 const HABITATS := ["River timber", "Current seam", "Open lake"]
 const SKIES := ["Clear", "Morning mist", "Rain", "Golden hour"]
 const SPECIES := [
-	{ "name": "Largemouth bass", "cm": Vector2i(23, 56), "condition": 1.55, "cover": Cover.TIMBER, "bait": 0, "skies": [Weather.FAIR, Weather.SUNSET] },
-	{ "name": "Smallmouth bass", "cm": Vector2i(21, 49), "condition": 1.51, "cover": Cover.RIFFLE, "bait": 1, "skies": [Weather.MIST] },
-	{ "name": "Spotted bass", "cm": Vector2i(20, 44), "condition": 1.47, "cover": Cover.POOL, "bait": 2, "skies": [Weather.RAIN] },
-	{ "name": "Yellow perch", "cm": Vector2i(16, 36), "condition": 1.19, "cover": Cover.POOL, "bait": 1, "skies": [Weather.FAIR] },
-	{ "name": "Bluegill", "cm": Vector2i(14, 29), "condition": 2.09, "cover": Cover.TIMBER, "bait": 2, "skies": [Weather.FAIR] },
-	{ "name": "Rainbow trout", "cm": Vector2i(25, 61), "condition": 1.14, "cover": Cover.RIFFLE, "bait": 2, "skies": [Weather.MIST, Weather.RAIN] },
-	{ "name": "Black crappie", "cm": Vector2i(18, 39), "condition": 1.69, "cover": Cover.TIMBER, "bait": 1, "skies": [Weather.SUNSET] },
+	{ "name": "Largemouth bass", "cm": Vector2i(23, 56), "condition": 1.55,
+		"cover": Cover.TIMBER, "meters": Vector2(6, 16), "bait": 0, "skies": [Weather.FAIR, Weather.SUNSET] },
+	{ "name": "Smallmouth bass", "cm": Vector2i(21, 49), "condition": 1.51,
+		"cover": Cover.RIFFLE, "meters": Vector2(6, 10), "bait": 1, "skies": [Weather.MIST] },
+	{ "name": "Spotted bass", "cm": Vector2i(20, 44), "condition": 1.47,
+		"cover": Cover.POOL, "meters": Vector2(16, 24), "bait": 2, "skies": [Weather.RAIN] },
+	{ "name": "Yellow perch", "cm": Vector2i(16, 36), "condition": 1.19,
+		"cover": Cover.POOL, "meters": Vector2(7, 13), "bait": 1, "skies": [Weather.FAIR] },
+	{ "name": "Bluegill", "cm": Vector2i(14, 29), "condition": 2.09,
+		"cover": Cover.TIMBER, "meters": Vector2(4.5, 6), "bait": 2, "skies": [Weather.FAIR] },
+	{ "name": "Rainbow trout", "cm": Vector2i(25, 61), "condition": 1.14,
+		"cover": Cover.RIFFLE, "meters": Vector2(10, 14), "bait": 2, "skies": [Weather.MIST, Weather.RAIN] },
+	{ "name": "Black crappie", "cm": Vector2i(18, 39), "condition": 1.69,
+		"cover": Cover.TIMBER, "meters": Vector2(12, 18), "bait": 1, "skies": [Weather.SUNSET] },
 ]
-const PREFERRED_BAIT := [0, 1, 2, 0]
 const CAST_TIME := [0.76, 0.91, 0.63]
 const MIN_CAST := 3.4
 const LANDING_DISTANCE := 2.85
@@ -89,7 +95,7 @@ func habitat(angle: float) -> int:
 
 func reach(angle: float) -> float:
 	match habitat(angle):
-		Cover.TIMBER: return 8.0
+		Cover.TIMBER: return 8.0 + 4.0 * smoothstep(54.0, 78.0, -angle)
 		Cover.RIFFLE: return 14.0
 		_: return 24.0
 
@@ -112,17 +118,31 @@ func location_name() -> String:
 	return HABITATS[habitat(angle)]
 
 
-func attraction(fish: int, angle: float, lure: int, sky: int, meters := 0.0) -> float:
+func attraction(fish: int, angle: float, lure: int, sky: int, meters: float) -> float:
 	var profile: Dictionary = SPECIES[fish]
-	var factor := 1.0
 	var cover := Cover.TIMBER if near_snags(angle, meters) else habitat(angle)
-	if cover == profile.cover:
-		factor *= 4.0
-	if lure == profile.bait:
-		factor *= 3.5
-	if sky in profile.skies:
-		factor *= 2.3
+	var zone: Vector2 = profile.meters
+	var miss := absf(meters - clampf(meters, zone.x, zone.y))
+	var factor := lerpf(1.0, 0.2, smoothstep(0.0, 4.0, miss))
+	if cover != profile.cover: factor *= 0.12
+	if lure != profile.bait: factor *= 0.28
+	if sky not in profile.skies: factor *= 0.48
 	return factor
+
+
+func aim_tip() -> String:
+	var angle := aim_yaw()
+	var meters := aim_distance()
+	if shallow(angle, meters): return "Too shallow"
+	var best := 0.0
+	var tip := ""
+	for i in SPECIES.size():
+		var profile: Dictionary = SPECIES[i]
+		var fit := attraction(i, angle, profile.bait, weather, meters)
+		if fit > best or (fit == best and profile.bait == bait):
+			best = fit
+			tip = profile.name if bait == profile.bait else "Try " + BAITS[profile.bait]
+	return tip
 
 
 func aim_yaw() -> float:
@@ -132,6 +152,10 @@ func aim_yaw() -> float:
 func aim_distance() -> float:
 	if mouse_target != Vector2.ZERO: return mouse_target.y
 	return lerpf(MIN_CAST, reach(yaw), power if state == State.LOAD else 0.38)
+
+
+func aim_power() -> float:
+	return inverse_lerp(MIN_CAST, reach(aim_yaw()), aim_distance())
 
 
 func line_yaw() -> float:
@@ -230,10 +254,20 @@ func action(down: bool) -> void:
 			enter(State.READY)
 
 
-func choose_fish() -> void:
+func resolve_bite() -> void:
 	var weights := PackedFloat32Array()
+	var best := 0.0
 	for i in SPECIES.size():
-		weights.append(attraction(i, lure_yaw, bait, weather, distance))
+		var fit := attraction(i, lure_yaw, bait, weather, distance)
+		best = maxf(best, fit)
+		weights.append(fit)
+	# One opportunity per cast, independent of frame rate and time left waiting.
+	# Use the best local match so a crowded habitat doesn't get extra rolls.
+	var quality := smoothstep(0.10, 1.0, best)
+	if rng.randf() >= lerpf(0.25, 0.50, quality):
+		result = "No bite / cast again"
+		enter(State.LOST)
+		return
 	species = rng.rand_weighted(weights)
 	var profile: Dictionary = SPECIES[species]
 	length_cm = rng.randi_range(profile.cm.x, profile.cm.y)
@@ -264,12 +298,6 @@ func update(delta: float, steer: float) -> void:
 			if age >= CAST_TIME[cast_style]:
 				interest = 0.0
 				bite_after = rng.randf_range(3.0, 5.2)
-				if near_snags(cast_yaw, distance):
-					bite_after *= 0.65
-				elif bait == habitat(cast_yaw):
-					bite_after *= 0.72
-				if bait == PREFERRED_BAIT[weather]:
-					bite_after *= 0.78
 				enter(State.DRIFT)
 		State.DRIFT:
 			drift(delta)
@@ -280,7 +308,7 @@ func update(delta: float, steer: float) -> void:
 			else:
 				interest += delta * (1.6 if held and bait != 0 else 1.0)
 				if interest >= bite_after:
-					choose_fish()
+					resolve_bite()
 		State.BITE:
 			yaw = lerpf(yaw, lure_yaw, 1.0 - exp(-7.0 * delta))
 			if age > BITE_WINDOW:
