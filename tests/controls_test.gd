@@ -96,6 +96,30 @@ func check_wild_rise() -> void:
 	check(g.state == S.READY and g.landed == 0 and g.score == 0, "Wild feeding must not hook or award a fish")
 
 
+func check_landing() -> void:
+	var g: Fishing = river.game
+	var tackle: Node3D = river.tackle
+	g.length_cm = 45
+	g.weight = 1.02
+	g.species = 5
+	g.distance = Fishing.LANDING_DISTANCE
+	g.fighting_time = 4
+	g.enter(S.LAND)
+	var lure: Node3D = tackle.lures[g.bait]
+	for i in 78: river._process(1.0 / 60.0)
+	var hook: Vector3 = lure.global_transform * lure.hook
+	check(tackle.support.visible and hook.distance_to(tackle.fish.to_global(Vector3.RIGHT)) < 0.001,
+		"The support hand should arrive while the fish is still hooked")
+	for i in 20: river._process(1.0 / 60.0)
+	hook = lure.global_transform * lure.hook
+	check(lure.is_visible_in_tree() and hook.distance_to(tackle.fish.to_global(Vector3.RIGHT)) > 0.07,
+		"The hook should separate before the rod leaves the frame")
+	for i in 60: river._process(1.0 / 60.0)
+	check(g.state == S.SHOW and not tackle.rig.visible and tackle.support.visible and tackle.cradle.visible and not tackle.pinch.visible,
+		"Support a trout with two palms rather than a lip grip")
+	river.start()
+
+
 func _initialize() -> void:
 	run.call_deferred()
 
@@ -115,6 +139,8 @@ func run() -> void:
 	check(not river.title and g.landed == 0 and g.state == S.READY, "Start must reset the demo")
 	check_sun()
 	check_wild_rise()
+	check_landing()
+	g = river.game
 	tap(1, Vector2(103, 720), true)
 	tap(1, Vector2(103, 720), false)
 	tap(1, Vector2(130, 65), true)

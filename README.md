@@ -6,11 +6,13 @@ Cast a little upstream in the river: the current carries your lure past cover, t
 
 On the lake, aim beside the mossy stumps about 15 m out. Timber-loving fish feed here too. Only minnows swim in the very shallow water around your feet. If **Too shallow** appears, reel in and cast farther out.
 
+Listen in stereo to hear the upstream channel and the riffles by the rocks as you turn. Birds call from the trees, frogs answer near the bank, and water striders leave small ripples. An occasional bass may jump for an insect on the lake. These wild rises are separate from strikes on your line.
+
 ## Play
 
 **Desktop:** Import `project.godot` in Godot 4.7.2 and press **F5**. The models, textures and sounds are included; no asset downloads or modeling tools are required.
 
-**Browser:** The [GitHub Pages play link](https://rwrife.github.io/fishing-game/) goes live after the first successful deployment from `main`. To play this branch locally, install the matching Godot export templates and run these commands from the project root with Godot on your PATH:
+**Browser:** [Play River Strike](https://rwrife.github.io/fishing-game/). To play this branch locally, install the matching Godot export templates and run these commands from the project root with Godot on your PATH:
 
 ```sh
 godot --headless --import
@@ -52,7 +54,7 @@ These combinations improve the odds but don't guarantee a bite. Weather also cyc
 
 `river.tscn` is the entry point. `fishing.gd` runs the simulation, `river.gd` handles input and the demo, and `tackle.gd` drives the rod, reel and skinned hands. The four arm poses in `art/` are `grasp.glb` (rod), `wind.glb` (crank), `pinch.glb` (lip) and `support.glb` (belly). `fish.gd` animates the species rigs in `art/fish/`. `creek.gdshader` renders the water surface; `splash.gdshader` handles the airborne spray. The reference footage in `media/` is not part of the game.
 
-The Blender generators include their rebuild commands at the top of each script. Run `blender -b --factory-startup --python-exit-code 1 -P art/fish/build.py` for all seven fish, or append `-- trout perch` to rebuild selected species. The gravel point, lake timber and ambient minnows are built by `blender/peninsula.py`, `blender/snags.py` and `blender/minnow.py`.
+The Blender generators include their rebuild commands at the top of each script. Run `blender -b --factory-startup --python-exit-code 1 -P art/fish/build.py` for all seven fish, or append `-- trout perch` to rebuild selected species. `art/blender/` contains the arm and tackle generators. `art/floodplain.py` builds the wooded banks; `blender/` contains the gravel point, lake timber, minnow and wildlife generators.
 
 After importing, run:
 

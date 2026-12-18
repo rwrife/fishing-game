@@ -20,6 +20,7 @@ const PREFERRED_BAIT := [0, 1, 2, 0]
 const CAST_TIME := [0.76, 0.91, 0.63]
 const MIN_CAST := 3.4
 const LANDING_DISTANCE := 2.85
+const LANDING_TIME := 2.52
 const GRAVEL_APRON := 4.0
 const MIN_DEPTH := 0.38
 const SNAG_YAW := 65.0
@@ -251,7 +252,7 @@ func update(delta: float, steer: float) -> void:
 		State.FIGHT:
 			fight(delta, steer)
 		State.LAND:
-			if age > 1.65:
+			if age > LANDING_TIME:
 				landed += 1
 				streak += 1
 				record = weight > best
