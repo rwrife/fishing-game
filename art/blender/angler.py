@@ -172,6 +172,7 @@ def sculpt(name, skin, axis, wrist):
         thumb = sum(weights.get(groups['Thumb' + str(i)], 0) for i in range(1, 4))
         finger = max(0, 1 - arm - thumb - weights.get(groups['Palm'], 0))
         tips = sum(weights.get(groups[digit + '3'], 0) for digit in DIGITS)
+        palm_pad = weights.get(groups['Palm'], 0)
         # Restore the pads, metacarpal arch and thenar eminence lost in posing.
         v.co += v.normal * (.00035 * finger + .0015 * thumb + .0014 * weights.get(groups['Palm'], 0) - .00081 * tips)
         contact = 0
@@ -205,6 +206,11 @@ def sculpt(name, skin, axis, wrist):
             contact = 1 - smooth(.012, .031, v.co.length)
         if name == 'support':
             contact = (1 - smooth(.035, .072, abs(v.co.x))) * smooth(-.032, .002, v.co.z) * (1 - thumb * .68)
+            # Re-form the flattened finger pads and bring the thumb across
+            # the flank rather than keeping it fully extended in the hold.
+            v.co += Vector((.006, .001, .005)) * weights.get(groups['Thumb2'], 0)
+            v.co += Vector((.009, .002, .004)) * weights.get(groups['Thumb3'], 0)
+            v.co += v.normal * (.0016 * palm_pad + .00046 * tips)
         # Repose each arm around the carpus. Widen the wrist, build up the
         # brachioradialis on the radial side and ease into the elbow taper.
         if along > -.056:
@@ -227,7 +233,7 @@ def sculpt(name, skin, axis, wrist):
             if across.length > .001:
                 v.co += across.normalized() * (radius - across.length) * fill * .54 * influence
             if name == 'grasp':
-                v.co += Vector((-.004, .008, -.008)) * smooth(-.056, .021, along) * influence
+                v.co += Vector((.002, .008, .003)) * smooth(-.064, .03, along) * influence
         if along > -.032 and thumb + finger < .01:
             palm = 1 - smooth(-.025, 0, along)
             flex = smooth(0, .026, along)
@@ -248,10 +254,21 @@ def sculpt(name, skin, axis, wrist):
             tan = .63 + .08 * arm
             if name == 'wind':
                 tan = 1 - .11 * arm
-            loop[pigment] = (max(.69, ao) * (1 - .29 * cuff - .23 * contact - .21 * fold), min(1, flush), tan, 1 - .5 * tips)
+            loop[pigment] = (max(.69, ao) * (1 - .29 * cuff - .23 * contact - .21 * fold), min(1, flush), tan,
+                             1 - .5 * tips - .26 * palm_pad)
     # Relax the ridges from the original linear skinning, not UV seams.
     for _ in range(3):
         bmesh.ops.smooth_vert(bm, verts=bm.verts[:], factor=.39, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+    # Relax only the inside of the grip, preserving the spool and fingertip contacts.
+    if name == 'grasp':
+        heel = [v for v in bm.verts if -.042 < (v.co-wrist).dot(axis) < .072
+                and v.co.x > .034 and (v.co-wrist).length < .086]
+        for _ in range(12):
+            bmesh.ops.smooth_vert(bm, verts=heel, factor=.46, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+    if name in ('support', 'pinch'):
+        palm = [v for v in bm.verts if v[layer].get(groups['Palm'], 0) > .33]
+        for _ in range(7):
+            bmesh.ops.smooth_vert(bm, verts=palm, factor=.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
     for f in bm.faces:
         f.smooth = True
     for edge in bm.edges:
@@ -329,13 +346,15 @@ def build(name, original):
     wrist = bones['Palm'].head_local.copy()
     # Start the IK chain neutral, in line with the third metacarpal.
     axis = (wrist - bones['Middle1'].head_local).normalized()
+    if name == 'grasp':
+        axis = axis.lerp(Vector((.17, -.85, -.49)), .45).normalized()
     skin.vertex_groups.new(name='Carpus')
     sculpt(name, skin, axis, wrist)
     bpy.context.view_layer.objects.active = rig
     bpy.ops.object.mode_set(mode='EDIT')
     edit = rig.data.edit_bones
     if name == 'grasp':
-        shift = Vector((-.004, .008, -.008))
+        shift = Vector((.002, .008, .003))
         wrist += shift
         for joint in ('Palm', 'Forearm'):
             edit[joint].translate(shift)

@@ -126,7 +126,7 @@ def skin(k, gill, eye, height):
     edge = x-cover
     fold = x-preoperculum(gill, y)
     color = mix(color, pearl, .63*spot(edge-.006, y, .006, .68))
-    color = mix(color, ink, .64*spot(fold, y, .005, .61)+.66*spot(edge+.007, y, .015, .64))
+    color = mix(color, ink, .47*spot(fold, y, .005, .61)+.48*spot(edge+.007, y, .015, .64))
     color = mix(color, [223, 185, 119], .41*spot(fold+.006, y, .01, .59))
     # Pearlescent laminae and fine sensory pores wrap around the cheek plate.
     arch = y+.39+.21*np.sin(17*(x-gill))-.028*fleck

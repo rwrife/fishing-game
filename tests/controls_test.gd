@@ -132,6 +132,8 @@ func check_landing() -> void:
 	hook = lure.global_transform * lure.hook
 	check(lure.is_visible_in_tree() and hook.distance_to(tackle.fish.to_global(Vector3.RIGHT)) > 0.07,
 		"The hook should separate before the rod leaves the frame")
+	var balance: Vector3 = tackle.fish.to_local(tackle.support.global_position)
+	check(balance.x > 0.47 and balance.x < 0.61, "A single palm must support the center of the fish")
 	var tilt: float = tackle.fish.basis.x.normalized().y
 	var approach: Array[Vector3] = []
 	for i in 60:

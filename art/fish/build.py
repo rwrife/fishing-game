@@ -235,9 +235,9 @@ def trunk(side):
         x = lerp(hinge-(.007+.13*depth)*sin(v*pi), .985, u)
         y, p = seam(x)
         y += (.002+(.008+.27*depth)*v*(1-u)**1.65)-.007*(1-u)**4
-        z = surface(x, y)[0]+(.002+.05*depth)*sin(pi*v)**.7-.002*v**5-.001*(1-u)**4
+        z = surface(x, y)[0]+(.001+.02*depth)*sin(pi*v)**.7-.002*v**5-.002*(1-u)**4
         x, y = muzzle(x, y, p)
-        return (x, y, side*z), swatch(4, u, v), {'Head': 1}
+        return (x, y, side*z), surface(x, y)[1], {'Head': 1}
     grid(24, 6, maxilla, side < 0)
 
 

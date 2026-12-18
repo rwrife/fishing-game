@@ -295,7 +295,7 @@ func animate_bait(end: Vector3, water: Vector3, phase: float, burst: float) -> V
 				if t > SUPPORTED:
 					# Weight transfers from the taut line to the palm, pivoting at the belly.
 					var load := smoothstep(SUPPORTED, ROD_AWAY, t)
-					var pivot := support_anchor()
+					var pivot := support_anchor(0.0)
 					var weight := smoothstep(0.08, 2.1, game.weight)
 					var sink := load * (0.016 + 0.024 * weight) + 0.009 * sin(load * TAU)
 					var dip := (0.12 + 0.12 * weight) * load + 0.044 * sin(load * TAU)
@@ -319,7 +319,7 @@ func animate_rod(water: Vector3, strain: float, phase: float, dt: float) -> Vect
 	var pull := reel.transform.affine_inverse() * water
 	var target := Vector2(0, -0.057 - 0.035 * windup)
 	if strain > 0:
-		target += Vector2(pull.x, pull.y).normalized() * strain * 0.86
+		target += Vector2(pull.x, pull.y).normalized() * strain * 0.74
 	if game.state == S.CAST:
 		var lag := Vector2(0.44, 0.52) if game.cast_style != 2 else Vector2(0.78, 0.09)
 		target += lag * sin(phase * TAU * 2.0) * (1.0 - smoothstep(0.12, 0.55, phase))
@@ -332,7 +332,7 @@ func animate_rod(water: Vector3, strain: float, phase: float, dt: float) -> Vect
 	var last := 0.0
 	for i in range(2, stations.size()):
 		var fraction := float(i - 1) / (stations.size() - 2)
-		var angle := bend.length() * (fraction - 0.075 * sin(TAU * fraction))
+		var angle := bend.length() * smoothstep(0.0, 0.94, fraction)
 		blank.set_bone_pose_rotation(stations[i], Quaternion(axis, angle - last) if not axis.is_zero_approx() else Quaternion.IDENTITY)
 		last = angle
 	return reel.transform * blank.get_bone_global_pose(guides.back()).origin
@@ -427,7 +427,12 @@ func aim_arm(bones: Skeleton3D, side: float, roll: float) -> void:
 	var side_bend := side_limit * tanh(goal.dot(radial) / side_limit)
 	var flex_limit := 0.131 if bones == right else 0.29
 	var flex := flex_limit * tanh(goal.dot(normal) / flex_limit)
-	var swing := Quaternion(rest, (rest + radial * side_bend + normal * flex).normalized())
+	var palm := (bones.get_bone_global_rest(forearm).origin - bones.get_bone_global_rest(bones.find_bone("Middle1")).origin).normalized()
+	var target := (rest + radial * side_bend + normal * flex).normalized()
+	var angle := palm.angle_to(target)
+	if angle > deg_to_rad(20.0):
+		target = palm.slerp(target, deg_to_rad(20.0) / angle)
+	var swing := Quaternion(rest, target)
 	var wrist_turn := Quaternion(rest, roll * 0.09)
 	var forearm_turn := Quaternion(rest, roll * 0.91)
 	var arm := frame.basis * Basis(swing * wrist_turn * forearm_turn)
@@ -448,12 +453,14 @@ func aim_arm(bones: Skeleton3D, side: float, roll: float) -> void:
 	bones.set_bone_pose_rotation(bones.find_bone("Fold"), Quaternion.IDENTITY.slerp(hinge, 0.5))
 
 
-func support_anchor() -> Vector3:
+func support_anchor(transfer: float) -> Vector3:
 	var anchor := fish.belly_anchor()
 	if game.length_cm < 26:
 		anchor.x += 0.11
-	elif game.species > 2:
-		anchor.x -= 0.064
+	else:
+		# Keep the weight over the supporting palm until the other hand is seated.
+		anchor.x = lerpf(0.545, anchor.x - (0.038 if game.species > 2 else 0.0), transfer)
+		anchor.y *= lerpf(1.15, 1.0, transfer)
 	return anchor
 
 
@@ -470,7 +477,8 @@ func cup_hand(palm: Skeleton3D, approach: float) -> void:
 
 func support_fish(t: float) -> void:
 	var reach_in := 1.0 - smoothstep(-0.37, -0.04, t)
-	var belly := fish.transform * support_anchor() + Vector3(-0.26, -0.41, 0.24) * reach_in
+	var transfer := smoothstep(ROD_AWAY - SUPPORTED + 0.36, ROD_AWAY - SUPPORTED + 0.87, t)
+	var belly := fish.transform * support_anchor(transfer) + Vector3(-0.26, -0.41, 0.24) * reach_in
 	var tilt := clampf(-fish.basis.x.normalized().y * 0.45, -0.22, 0.12)
 	place(support, belly, Vector3.ZERO, tilt, 1, -0.14)
 	aim_arm(support.get_node("Skeleton3D"), -1, 0.31 - 0.34 * reach_in)
@@ -504,9 +512,9 @@ func present(t: float) -> void:
 		fingers.set_bone_pose_rotation(fingers.find_bone("Index2"), Quaternion(Vector3.UP, -0.34 * take))
 	elif cradle.visible:
 		# A second palm under the breast supports trout and larger panfish.
-		var breast := Vector3(0.737, fish.belly_anchor().y * 0.97, 0)
+		var breast := Vector3(0.76, fish.belly_anchor().y * 0.97, 0)
 		place(cradle, fish.transform * breast + approach, Vector3.ZERO, angle * 0.45, 1, 0.21)
 		cradle.basis = cradle.basis.scaled_local(Vector3(-1, 1, 1))
 		aim_arm(cradle.get_node("Skeleton3D"), 1, -0.38 + up * 0.32)
 		cup_hand(cradle.get_node("Skeleton3D"), take)
-	support_fish(t)
+	support_fish(t + ROD_AWAY - SUPPORTED)
