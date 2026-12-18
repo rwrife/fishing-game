@@ -11,7 +11,7 @@ const Tilt := preload("res://tilt.gd")
 const SKIES := [Vector3.ZERO, Vector3.RIGHT, Vector3.UP, Vector3.BACK]
 
 var creek := Creek.new()
-var game := Fishing.new(creek.water_depth)
+var game := Fishing.new(creek.water_depth, creek.bank.shore)
 var sounds := Sounds.new()
 var tilt := Tilt.new()
 var tackle := Tackle.new()
@@ -80,7 +80,7 @@ func start() -> void:
 	reel_side = 0
 	touch_side = 0
 	var heading := game.yaw
-	game = Fishing.new(creek.water_depth)
+	game = Fishing.new(creek.water_depth, creek.bank.shore)
 	game.event.connect(on_event)
 	game.yaw = heading
 	sounds.play("click")
@@ -142,14 +142,15 @@ func touch(e: InputEventScreenTouch) -> void:
 		toggle_pause()
 	elif title:
 		start()
-	elif pointer.distance_to(hud.action_center()) <= 107 * hud.ui_scale or game.state in [S.SHOW, S.LOST, S.BITE]:
-		if action_finger < 0:
-			action_finger = e.index
-			reel_origin = e.position.x
-			game.action(true)
+	elif action_finger < 0 and (pointer.distance_to(hud.action_center()) <= 107 * hud.ui_scale or game.state in [S.SHOW, S.LOST, S.BITE]):
+		action_finger = e.index
+		reel_origin = e.position.x
+		game.action(true)
 	elif look_finger < 0:
 		look_origin = e.position.x
 		look_finger = e.index
+		if game.state in [S.READY, S.LOAD]:
+			aim_touch_edge(e.position)
 		if game.state == S.FIGHT:
 			touch_side = -1 if pointer.x < 720 else 1
 
@@ -167,6 +168,7 @@ func _input(e: InputEvent) -> void:
 				touch_side = clampf((e.position.x - look_origin) / 90.0, -1, 1)
 			elif game.state in [S.READY, S.LOAD, S.DRIFT]:
 				game.yaw = clampf(game.yaw + e.relative.x * 0.16, -90, 90)
+				if game.state != S.DRIFT: aim_touch_edge(e.position)
 		return
 	if e is InputEventMouseMotion:
 		pointer = hud.to_local(e.position)
@@ -175,6 +177,7 @@ func _input(e: InputEvent) -> void:
 				touch_side = clampf((pointer.x - 720.0) / 320.0, -1.0, 1.0)
 			elif e.button_mask & MOUSE_BUTTON_MASK_RIGHT or (game.state == S.DRIFT and e.button_mask & MOUSE_BUTTON_MASK_LEFT):
 				game.mouse_target = Vector2.ZERO
+				game.edge_aim = 0.0
 				last_look = -INF
 				if game.state in [S.READY, S.LOAD, S.DRIFT]:
 					game.yaw = clampf(game.yaw + e.relative.x * 0.145, -90, 90)
@@ -206,6 +209,7 @@ func _input(e: InputEvent) -> void:
 				KEY_1, KEY_2, KEY_3: game.select_bait(e.keycode - KEY_1)
 				KEY_A, KEY_D, KEY_LEFT, KEY_RIGHT:
 					game.mouse_target = Vector2.ZERO
+					game.edge_aim = 0.0
 					last_look = -INF
 					touch_side = 0.0
 	var button: bool = e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT
@@ -239,16 +243,26 @@ func _input(e: InputEvent) -> void:
 		game.action(true)
 
 
+func aim_touch_edge(point: Vector2) -> void:
+	game.edge_aim = 0.0
+	if absf(game.yaw) < Fishing.MAX_YAW: return
+	var ray := camera.project_ray_normal(point)
+	var angle := rad_to_deg(atan2(ray.x, -ray.z) + camera.rotation.y) + game.yaw
+	if signf(game.yaw) * angle > Fishing.MAX_YAW:
+		game.edge_aim = angle
+
+
 func aim_mouse() -> void:
 	var screen_point: Vector2 = hud.to_global(pointer)
 	if not get_viewport().get_visible_rect().has_point(screen_point): return
 	var ray := camera.project_ray_normal(screen_point)
-	var angle := clampf(rad_to_deg(atan2(ray.x, -ray.z)), -Fishing.MAX_YAW, Fishing.MAX_YAW)
+	var angle := rad_to_deg(atan2(ray.x, -ray.z))
 	var limit := game.reach(angle)
 	# The water is the y=0 plane. Above the horizon, use the longest legal cast.
 	var distance := limit
 	if ray.y < 0:
 		distance = clampf(camera.global_position.y * Vector2(ray.x, ray.z).length() / -ray.y, Fishing.MIN_CAST, limit)
+	game.edge_aim = 0.0
 	game.mouse_target = Vector2(angle, distance)
 
 

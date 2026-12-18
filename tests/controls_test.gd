@@ -83,10 +83,48 @@ func check_mouse_aim() -> void:
 	mouse_button(Vector2(720, 380), true)
 	move_mouse(Vector2(2, 380), true)
 	for i in 22: river._process(0.1)
-	check(g.yaw == -90 and g.aim_yaw() == -90, "Dragging to the left edge should pan and respect the casting limit")
+	check(g.yaw == -90 and g.aim_yaw() < -90, "Aiming left must reach beyond the camera stop")
 	move_mouse(Vector2(720, 5), true)
 	check(is_equal_approx(g.aim_distance(), g.reach(g.aim_yaw())), "A pointer above the horizon should use full reach")
 	mouse_button(Vector2(720, 5), false)
+	river.start()
+
+
+func check_edge_casts() -> void:
+	var g: Fishing = river.game
+	for side in [-1, 1]:
+		g.yaw = 90.0 * side
+		river._process(0.0)
+		var point := Vector2(720 + side * 684, 427)
+		move_mouse(point)
+		mouse_button(point, true)
+		for i in 90:
+			river._process(1.0 / 60.0)
+			if g.on_target(): break
+		var angle := g.aim_yaw()
+		check(angle * side > 120 and g.yaw == 90.0 * side, "Camera should stop but the edge target should keep moving")
+		check(g.reach(angle) < river.creek.bank.shore(angle), "Edge casts must not pass through the far bank")
+		mouse_button(point, false)
+		check(river.project(g.cast_yaw, g.cast_distance).distance_to(point) < 1, "Timed edge casts must reach the visible water under the cursor")
+		g.enter(S.DRIFT)
+		g.bite_after = 0.01
+		g.rng.seed = 13
+		g.update(0.05, 0)
+		g.update(0.05, 0)
+		g.action(true)
+		g.update(0.05, 0)
+		check(g.state == S.FIGHT and g.fish_yaw * side > 120 and absf(g.yaw) <= 90, "A hooked fish must stay out at the edge without turning the view past its stop")
+		g.action(false)
+		g.enter(S.READY)
+		var cast: Vector2 = river.hud.action_center()
+		tap(1, cast, true)
+		tap(2, point, true)
+		tap(2, point, false)
+		check(g.aim_yaw() * side > 120, "A second finger can aim past the view limit")
+		tap(1, cast, false)
+		check(g.cast_yaw * side > 120, "Releasing the aim finger must preserve the touch cast")
+		g.enter(S.READY)
+	g.yaw = 0
 	river.start()
 
 
@@ -246,6 +284,7 @@ func run() -> void:
 	check_wild_rise()
 	check_landing()
 	check_mouse_aim()
+	check_edge_casts()
 	g = river.game
 	g.rng.seed = 2
 	tap(1, Vector2(103, 720), true)
