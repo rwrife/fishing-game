@@ -52,6 +52,15 @@ func bait_rect() -> Rect2:
 	return LURE.grow_individual(0, 16, 57, 0) if river.mobile else LURE
 
 
+func over_control(point: Vector2) -> bool:
+	if river.hidden_hud: return false
+	if narrow:
+		var p := point / ui_scale
+		return WEATHER.has_point(p) or p.y < 125 or Rect2(24, height / ui_scale - 236, 418, 146).has_point(p)
+	return SOUND.has_point(point - position) or PAUSE.has_point(point - position) \
+		or WEATHER.has_point(point + position) or bait_rect().has_point(point + position - Vector2(0, height - 810))
+
+
 func click(point: Vector2) -> bool:
 	if narrow: return portrait_click(point / ui_scale)
 	var left := point + position
@@ -158,8 +167,8 @@ func draw_help() -> void:
 	draw_rect(Rect2(-margin, 0, 1440 + 2 * margin, height), Color("051612e4"))
 	center("HOW TO PLAY" if river.guide else "PAUSED", 139, 86, Color.WHITE, DISPLAY)
 	var hints := [
-		["LOOK", "Swipe the water" if river.mobile else "A / D, arrow keys or drag over water"],
-		["CAST", "Hold CAST for distance. Release to throw." if river.mobile else "Hold click or Space for distance. Release to throw."],
+		["LOOK", "Swipe the water" if river.mobile else "Move to the left or right edge to pan, or use A / D."],
+		["CAST", "Hold CAST for distance. Release to throw." if river.mobile else "Click where you want to cast, or hold Space for distance."],
 		["HOOK", "When STRIKE flashes, tap again to set the hook."],
 		["REEL", "Release to lower tension. Reel again in gold for a boost."],
 		["COUNTER", "Swipe against runs while reeling." if river.mobile else "Steer against runs with A / D while reeling."],
@@ -193,7 +202,7 @@ func draw_game() -> void:
 	if state in [S.READY, S.LOAD]:
 		draw_bait()
 		var d := game.aim_distance()
-		var aim: Vector2 = river.project(game.yaw, d)
+		var aim: Vector2 = river.project(game.aim_yaw(), d)
 		draw_set_transform(aim, 0, Vector2(1, 0.38))
 		for i in 4:
 			draw_arc(Vector2.ZERO, 27, PI * i / 2 + 0.21, PI * i / 2 + 1.37, 14, Color("0000007f"), 7, true)
@@ -202,7 +211,7 @@ func draw_game() -> void:
 		if state == S.LOAD:
 			meter("RELEASE TO CAST     %.1f m" % d, game.power, false)
 		elif river.controls_age < 9 and not river.mobile:
-			prompt("A / D  LOOK      HOLD CLICK OR SPACE TO CAST")
+			prompt("POINT TO AIM     /     CLICK TO CAST     /     MOVE TO EDGE TO PAN")
 		elif river.controls_age < 6 and river.mobile:
 			prompt("SWIPE TO AIM     /     HOLD CAST")
 	elif state == S.DRIFT:
@@ -376,7 +385,7 @@ func draw_portrait() -> void:
 		text("%02d FISH     %05d PTS" % [game.landed, game.score], 49, 151, 29, Color.WHITE, BOLD)
 		if game.state in [S.READY, S.LOAD]:
 			var distance := game.aim_distance()
-			var aim: Vector2 = river.project(game.yaw, distance) / ui_scale
+			var aim: Vector2 = river.project(game.aim_yaw(), distance) / ui_scale
 			draw_arc(aim, 19, 0, TAU, 40, LIME, 4, true)
 			tab(Rect2(24, h - 236, 418, 146), INK)
 			draw_texture_rect(Tackle.LURES[game.bait], Rect2(47, h - 192, 106, 54), false)

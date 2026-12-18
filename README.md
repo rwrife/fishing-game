@@ -27,10 +27,10 @@ Open [the local game](http://127.0.0.1:8000/) in a WebGL 2 browser. The single-t
 
 | Action | Keyboard / mouse | Touch |
 | --- | --- | --- |
-| Aim or counter a run | A / D, arrows or mouse | Swipe the water |
+| Aim or counter a run | Point at the water; move to either side to pan. A / D or arrows also turn. | Swipe the water |
 | Choose a lure before casting | 1–3, Q / E or mouse wheel | Tap the lure |
 | Change weather | W | Tap the weather |
-| Cast | Hold Space or left click, then release | Hold **Cast**, aim with another finger, release |
+| Cast | Click to cast at the target, or hold and drag to adjust before release. Hold Space for a distance-based cast. | Hold **Cast**, aim with another finger, release |
 | Hook, reel or release a catch | Space or left click | Tap **Strike**, hold **Reel**, or tap to release |
 | Pause or mute | Esc / P or M | Tap the pause or speaker icon |
 
