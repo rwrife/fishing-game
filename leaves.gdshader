@@ -26,10 +26,15 @@ void vertex() {
 
 void fragment() {
 	vec4 leaf = texture(shoots, UV, -0.38);
-	if (leaf.a < 0.42) { discard; }
+	if (leaf.a < (backdrop ? 0.29 : 0.42)) { discard; }
 	ALBEDO = leaf.rgb * COLOR.rgb * shade * (1.0 - mist);
 	ALBEDO *= mix(0.82, 1.0, smoothstep(0.4, 0.93, leaf.a));
 	EMISSION = haze * mist * 0.86;
+	if (backdrop) {
+		float veil = (1.0 - smoothstep(0.29, 0.67, leaf.a)) * 0.36;
+		ALBEDO *= 1.0 - veil;
+		EMISSION += haze * veil * (1.0 - mist);
+	}
 	ROUGHNESS = 0.83;
 	SPECULAR = backdrop ? 0.0 : 0.09;
 	BACKLIGHT = backdrop ? vec3(0.0) : ALBEDO * vec3(0.55, 0.48, 0.32);

@@ -215,7 +215,7 @@ def trunk(side):
         x = lerp(hinge, .996, u)
         y, p = seam(x)
         z = surface(x, y)[0]
-        r = .0031*(.08+.86*p+.29*sin(pi*p)**2) * (1-.35*setback/.012*(1-p**12))
+        r = .0024*(.08+.86*p+.22*sin(pi*p)**2) * (1-.35*setback/.012*(1-p**12))
         angle = 2*pi*v
         mx = x + r*sin(angle)*p**16
         my = y + (r+.15*rise*p)*cos(angle) - (gape(p)+.0004 if lower else 0)
@@ -279,7 +279,7 @@ def face(side, suffix):
         weight = (1-u)*arc**2
         if slit:
             uv = swatch(1, v, u)
-            offset = -.0005+.006*weight
+            offset = -.0012+.005*weight
         else:
             groove = x-paint.preoperculum(gill, s)
             ridge = .004*paint.spot(groove+.009, s, .013, .56)

@@ -108,7 +108,8 @@ def skin(k, gill, eye, height):
     elif k == 5:
         color = mix(color, [200, 59, 92], .78*spot(x-.58, d, .56, .26+.08*cloud))
         color = mix(color, [221, 90, 80], .82*spot(x-.795, y+.13, .047, .48))
-        specks = dots(54*x+.08*fleck+.63*cloud, 62*z+.08*grain+.71*cloud, .047)
+        specks = dots(53*x+.19*fleck+.8*cloud, 61*z+.09*grain+.82*cloud+.28*fleck, .041)
+        specks *= sat(.91 + .52*noise(87*x, 70*z))
         specks += .72*dots(103*x+.52*cloud, 100*z+.37*fleck, .037)*sat(fleck+.31)
         color = mix(color, ink, specks*sat(1.72*y+.76+rough)*sat(26*(.95-x)))
     else:
@@ -199,7 +200,7 @@ def skin(k, gill, eye, height):
     color[:208, :208] = ring
     relief[:, :213] = 0
     b, a = np.mgrid[0:64, 0:210]
-    for j, c in enumerate(("240f0b", "8e4b39", "d1af93", "362012", "b3a175", "956142")):
+    for j, c in enumerate(("240f0b", "583936", "ad8f7a", "362012", "988560", "774f39")):
         tissue = noise(a/7, b/4)
         panel = rgb(c)*(1+.125*noise(a/3, b/4)+.12*noise(a/17, b/19))[..., None]
         if j == 0:
@@ -210,11 +211,11 @@ def skin(k, gill, eye, height):
             panel = mix(panel, shoulder, sat((np.hypot((a-105)/103, (b-32)/32)-.63)*6))
         else:
             panel = mix(panel, shoulder, sat((b-26)/34+.16*tissue)*.72)
-            panel = mix(panel, pearl, .48*spot(a-92, b-17-tissue, 91, 4))
+            panel = mix(panel, pearl, .22*spot(a-92, b-17-tissue, 91, 4))
             panel = mix(panel, ink, .61*spot(a, b-9, 65, 12))
             panel = mix(panel, [169, 98, 86], .63*spot(a-179, b-3, 45, 13))
             if j == 4:
-                panel = mix(panel, .66*mid+.34*pearl, sat(1.3-a/83+.19*tissue))
+                panel = mix(panel, .69*shoulder+.31*mid, sat(1.34-a/96+.19*tissue))
         color[220+j*64:284+j*64, :210] = panel
     return color, relief
 

@@ -38,6 +38,7 @@ var support: Node3D = preload("res://art/support.glb").instantiate()
 var cradle: Node3D = preload("res://art/support.glb").instantiate()
 var fish := Fish.new()
 var lifted := Transform3D.IDENTITY
+var last_swim := Basis.IDENTITY
 var runoff := MultiMeshInstance3D.new()
 var release_points := PackedVector3Array()
 @onready var blank: Skeleton3D = rod.get_node("Skeleton3D")
@@ -210,6 +211,8 @@ func animate(river, dt: float, winding: bool) -> void:
 	var end := animate_rod(water, strain, phase, dt)
 	var contact := animate_bait(end, water, phase, river.last_burst)
 	if runoff.visible: shed_water(t, dt)
+	if state == S.LAND and t < 0.48:
+		river.tail_exit(fish.to_global(Vector3(0.09, 0, 0)))
 	if support.visible:
 		support_fish(t - SUPPORTED)
 	draw_line(end, contact, phase)
@@ -264,8 +267,9 @@ func animate_bait(end: Vector3, water: Vector3, phase: float, burst: float) -> V
 			contact += global_basis.inverse() * Vector3.UP * altitude
 			var turn := -PI * 0.5 + 1.12 * game.surge_side * smoothstep(0.0, 0.34, game.run)
 			place(fish, contact, Vector3.RIGHT, tilt * game.surge_side, game.length_cm * 0.01, turn + 0.24 * sin(t * 7))
+			last_swim = fish.basis.orthonormalized()
 	elif state == S.LAND:
-		var lift := smoothstep(-0.07, 0.82, t)
+		var lift := smoothstep(0.0, 0.82, t)
 		var landing := Vector2(472 + sin(t * 5.8) * 63, 191 + cos(t * 8.0) * 30)
 		if game.landing_style == 1:
 			landing = Vector2(520 + sin(t * 7.5) * 120, 268 + sin(t * 5) * 75)
@@ -274,6 +278,7 @@ func animate_bait(end: Vector3, water: Vector3, phase: float, burst: float) -> V
 		landing = landing.lerp(Vector2(720 + framing * 115, 230), take)
 		var depth := lerpf(maxf(0.74, game.length_cm * 0.0175), 0.6 / minf(1.0, framing * 1.72), take)
 		contact = water.lerp(Geo.ray(landing, depth), lift)
+		contact -= global_basis.inverse() * Vector3.UP * 0.13 * (1 - smoothstep(0.0, 0.18, t))
 	for i in lures.size():
 		lures[i].visible = i == game.bait and show_lure
 		if lures[i].visible:
@@ -283,6 +288,10 @@ func animate_bait(end: Vector3, water: Vector3, phase: float, burst: float) -> V
 				var kick := sin(clock * 14 + 0.85 * sin(t * 8.6)) * (0.22 + 0.16 * sin(t * 12.1))
 				var take := smoothstep(0.98, SUPPORTED, t)
 				place(fish, lip, Vector3.RIGHT, lerpf(-PI / 2 + kick, -0.51, take), game.length_cm * 0.01, 0.59 * sin(clock * 7.2 - kick) * (1.0 - take))
+				if t < 0.34:
+					var turn := last_swim.slerp(fish.basis.orthonormalized(), smoothstep(0.0, 0.34, t))
+					fish.basis = turn.scaled(Vector3.ONE * game.length_cm * 0.01)
+					fish.position = lip - fish.basis.x
 				if t > SUPPORTED:
 					# Weight transfers from the taut line to the palm, pivoting at the belly.
 					var load := smoothstep(SUPPORTED, ROD_AWAY, t)
@@ -323,7 +332,7 @@ func animate_rod(water: Vector3, strain: float, phase: float, dt: float) -> Vect
 	var last := 0.0
 	for i in range(2, stations.size()):
 		var fraction := float(i - 1) / (stations.size() - 2)
-		var angle := bend.length() * fraction * (0.88 + 0.12 * fraction)
+		var angle := bend.length() * (fraction - 0.075 * sin(TAU * fraction))
 		blank.set_bone_pose_rotation(stations[i], Quaternion(axis, angle - last) if not axis.is_zero_approx() else Quaternion.IDENTITY)
 		last = angle
 	return reel.transform * blank.get_bone_global_pose(guides.back()).origin
@@ -359,13 +368,13 @@ func draw_line(end: Vector3, contact: Vector3, phase: float) -> void:
 
 func animate_reel(root: Vector3, aim: Vector3, flick: float) -> void:
 	var axis := Basis.looking_at((aim - root).normalized(), Vector3.UP)
-	var roll := 0.13 + 0.027 * sin(clock * 1.7) - 0.27 * windup - 0.14 * flick
+	var roll := 0.035 + 0.021 * sin(clock * 1.7) - 0.17 * windup - 0.13 * flick
 	if game.boost_strength() > 0.0:
 		var pulse := 1.0 - game.boost / Fishing.BOOST_TIME
 		roll -= 0.085 * sin(TAU * pulse) * (1.0 - pulse)
 	reel.transform = Transform3D(axis * Basis(Vector3.BACK, roll), root)
 	aim_arm(right, 1, -roll * 0.7)
-	var thumb_lift := 0.18 * flick - 0.09 * windup + 0.17 * reach
+	var thumb_lift := 0.16 * flick - 0.07 * windup + 0.085 * reach + 0.024 * sin(crank) * reach
 	right.set_bone_pose_rotation(right.find_bone("Thumb2"), Quaternion(Vector3.RIGHT, thumb_lift))
 	handle.rotation.x = crank
 	spool.rotation.x = crank * 6.3
@@ -414,8 +423,9 @@ func aim_arm(bones: Skeleton3D, side: float, roll: float) -> void:
 	radial = radial.slide(rest).normalized()
 	var normal := rest.cross(radial)
 	var goal := (frame.basis.inverse() * toward_elbow).normalized()
-	var side_bend := 0.15 * tanh(goal.dot(radial) / 0.15)
-	var flex_limit := 0.205 if bones == right else 0.29
+	var side_limit := 0.092 if bones == right else 0.15
+	var side_bend := side_limit * tanh(goal.dot(radial) / side_limit)
+	var flex_limit := 0.131 if bones == right else 0.29
 	var flex := flex_limit * tanh(goal.dot(normal) / flex_limit)
 	var swing := Quaternion(rest, (rest + radial * side_bend + normal * flex).normalized())
 	var wrist_turn := Quaternion(rest, roll * 0.09)

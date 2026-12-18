@@ -13,7 +13,7 @@ void vertex() {
 void fragment() {
 	float haze = smoothstep(0.055, 0.37, depth);
 	float silver = pow(1.0 - clamp(abs(dot(VIEW, NORMAL)), 0.0, 1.0), 1.8);
-	ALBEDO = mix(COLOR.rgb * vec3(0.53, 0.62, 0.56), vec3(0.15, 0.19, 0.16), 0.89 * haze);
+	ALBEDO = mix(COLOR.rgb * vec3(0.4, 0.51, 0.47), vec3(0.13, 0.18, 0.145), 0.49 + 0.45 * haze);
 	EMISSION = vec3(0.018, 0.036, 0.038) * (0.52 + haze + silver);
 	ROUGHNESS = 0.46 + 0.26 * haze;
 	METALLIC = 0.13;

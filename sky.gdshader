@@ -27,7 +27,8 @@ void sky() {
 	float glow = 0.31 * pow(s, 9.0) + 0.94 * pow(s, 240.0);
 	sky_color += sun_color * sun_color * glow * (1.0 - density * 0.48);
 	sky_color += sun_color * 4.0 * smoothstep(0.99994, 0.999984, s);
-	sky_color = mix(sky_color, haze * (1.24 - 0.61 * cloud - h * 0.27 - 0.17 * shadow), weather.y);
+	float shower = 1.21 - 0.49 * cloud - h * 0.27 - 0.14 * shadow;
+	sky_color = mix(sky_color, haze * mix(1.0, shower, smoothstep(0.0, 0.19, h)), weather.y);
 	sky_color = mix(sky_color, haze * 1.03, weather.x * 0.83);
 	COLOR = mix(haze, sky_color, smoothstep(0.0, 0.039, h));
 }

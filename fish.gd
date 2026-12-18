@@ -106,8 +106,9 @@ func animate(clock: float, resting: bool) -> void:
 	var right := sin(beat * 0.37 + 0.92 * cos(t * 2.84) + 2.35)
 	_bend(&"PectoralL", fan * (0.93 + left), 0.11 * left - 0.19 * pulse, 0.08 * flare)
 	_bend(&"PectoralR", -fan * (0.93 + right), 0.11 * right - 0.17 * recoil, -0.08 * flare)
-	_bend(&"PelvicL", fan * (0.6 + sin(phase * 0.56)), 0.08 * right + 0.12 * kick)
-	_bend(&"PelvicR", -fan * (0.6 + cos(phase * 0.48)), 0.09 * left - 0.1 * recoil)
+	var fold := 0.36 + 0.08 * sin(breath * 0.7) if resting else 0.0
+	_bend(&"PelvicL", fan * (0.6 + sin(phase * 0.56)) - fold * 0.48, 0.08 * right + 0.12 * kick - fold)
+	_bend(&"PelvicR", -fan * (0.6 + cos(phase * 0.48)) + fold * 0.48, 0.09 * left - 0.1 * recoil - fold)
 	_bend(&"Dorsal", 0.0, 0.06 * cos(breath) + 0.26 * kick + 0.09 * right, fan * sin(phase - 1.0))
 	_bend(&"Soft", 0.0, 0.05 * sin(beat * 0.31) + 0.19 * recoil + 0.12 * left, fan * sin(phase - 2.4))
 	_bend(&"Anal", 0.0, -0.06 * cos(breath - 1.8), -fan * sin(phase - 2.9))
