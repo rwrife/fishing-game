@@ -27,11 +27,12 @@ void fragment() {
 
 	// The inset in the upper left of each atlas is the cornea and iris.
 	if (UV.x < 0.14 && UV.y < 0.207) {
-		float sun = smoothstep(0.981, 0.999, dot(reflected, vec3(0.38, 0.78, 0.497)));
 		float ripple = smoothstep(0.26, 0.31, height) * (1.0 - smoothstep(0.31, 0.36, height));
-		EMISSION = vec3(0.052, 0.081, 0.11) * (sky + 0.6 * ripple + fresnel) + sun * vec3(0.88, 0.92, 1.0);
-		ROUGHNESS = 0.105;
-		SPECULAR = 0.42;
+		EMISSION = vec3(0.052, 0.081, 0.11) * (sky + 0.6 * ripple + fresnel);
+		ROUGHNESS = 0.12;
+		SPECULAR = 0.57;
+		CLEARCOAT = 0.91;
+		CLEARCOAT_ROUGHNESS = 0.13;
 		METALLIC = 0.0;
 	}
 }
