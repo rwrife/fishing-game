@@ -213,7 +213,9 @@ func on_event(key: String) -> void:
 			splash(0.56 + game.length_cm * 0.009, run_spray())
 			last_burst = 0
 			touch_side = 0
-		"land": splash(0.6 + game.length_cm * 0.013, -Geo.polar(deg_to_rad(game.fish_yaw), 0.52))
+		"land":
+			splash(0.6 + game.length_cm * 0.013, -Geo.polar(deg_to_rad(game.fish_yaw), 0.52))
+		"boost": sounds.play("click", -9, 1.32)
 		"show": sounds.play("win", -4)
 		"lost": sounds.play("cast", -9, 0.54)
 
@@ -229,7 +231,11 @@ func splash(strength: float, direction := Vector3.ZERO) -> void:
 	var spray: Splash = sprays.pop_front()
 	spray.burst(clock, splash_point, strength, direction)
 	sprays.append(spray)
-	sounds.play("splash", -12.0 + strength * 6.0, 1.5 - 0.43 * strength)
+	if game.state == S.LAND:
+		var size := smoothstep(14.0, 61.0, game.length_cm)
+		sounds.play("lift", lerpf(-5.0, -1.5, size), lerpf(1.16, 0.89, size))
+	else:
+		sounds.play("splash", -12.0 + strength * 6.0, 1.5 - 0.43 * strength)
 
 
 func demo() -> void:
@@ -279,7 +285,7 @@ func _process(delta: float) -> void:
 	tint = Color.WHITE.lerp(Color("9cadc5"), weather.y).lerp(Color("ffd298"), weather.z).lerp(Color("dbe6ee"), weather.x * 0.55)
 	$Sun.light_color = tint
 	var winding := game.held and game.state in [S.FIGHT, S.DRIFT]
-	sounds.mix_loops(winding, weather.y, game.tension if game.state == S.FIGHT else 0.0)
+	sounds.mix_loops(winding, weather.y, game.crank_speed())
 	update_camera(dt)
 	sounds.ambience(dt, weather, camera)
 	water_point = Geo.polar(deg_to_rad(game.line_yaw()), game.distance)

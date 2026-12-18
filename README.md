@@ -36,7 +36,7 @@ Open [the local game](http://127.0.0.1:8000/) in a WebGL 2 browser. The single-t
 
 Press **F** for fullscreen or **H** to hide the HUD.
 
-When **Strike** flashes, press again to set the hook. Reel in short bursts to keep tension in the green. Ease off before the line snaps, but don't let it go slack. Steer against a run to keep the fish from taking line. Heavier fish, time in the green and consecutive catches increase your score.
+When **Strike** flashes, press again to set the hook. Reel in short bursts to keep tension in the green. Ease off before the line snaps, then press again as the marker falls into the gold band for a **Power Reel** burst. Steer against a run to keep the fish from taking line. Heavier fish, time in the safe zone and consecutive catches increase your score.
 
 | Target | Length | Lure | Cover | Conditions |
 | --- | --- | --- | --- | --- |

@@ -9,6 +9,7 @@ const CLIPS := {
 	"bite": preload("res://audio/bite.ogg"),
 	"win": preload("res://audio/win.ogg"),
 	"splash": preload("res://audio/splash.ogg"),
+	"lift": preload("res://audio/lift.ogg"),
 }
 const BIRDS := [preload("res://audio/warbler.ogg"), preload("res://audio/wren.ogg")]
 const FROGS := [preload("res://audio/bullfrog.ogg"), preload("res://audio/chorus.ogg")]
@@ -89,7 +90,7 @@ func play(key: String, volume := -5.0, pitch := 1.0) -> void:
 	player.play()
 
 
-func mix_loops(reeling: bool, rain: float, load: float) -> void:
+func mix_loops(reeling: bool, rain: float, speed: float) -> void:
 	var reel: AudioStreamPlayer = players.reel
 	var shower: AudioStreamPlayer = players.rain
 	if reeling != reel.playing:
@@ -97,7 +98,7 @@ func mix_loops(reeling: bool, rain: float, load: float) -> void:
 			play("reel", -6)
 		else:
 			reel.stop()
-	reel.pitch_scale = 1.3 - 0.52 * load
+	if reeling: reel.pitch_scale = speed / 10.8
 	if rain > 0.005:
 		if not shower.playing:
 			play("rain")

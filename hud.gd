@@ -161,7 +161,7 @@ func draw_help() -> void:
 		["LOOK", "Swipe the water" if river.mobile else "A / D, arrow keys or drag over water"],
 		["CAST", "Hold CAST for distance. Release to throw." if river.mobile else "Hold click or Space for distance. Release to throw."],
 		["HOOK", "When STRIKE flashes, tap again to set the hook."],
-		["REEL", "Hold to pull. Let go to cool tension. Stay in green."],
+		["REEL", "Release to lower tension. Reel again in gold for a boost."],
 		["COUNTER", "Swipe against runs while reeling." if river.mobile else "Steer against runs with A / D while reeling."],
 		["TACTICS", "Tap the lure or weather to switch." if river.mobile else "1–3: lure     W: weather     H: HUD     F: fullscreen"],
 		["THE POINT", "River on the left, current seam ahead, lake on the right."],
@@ -216,7 +216,7 @@ func draw_game() -> void:
 		center("STRIKE!   TAP NOW", 203, 55, DARK, DISPLAY)
 		draw_rect(Rect2(489, 231, 440 * (1 - game.age / Fishing.BITE_WINDOW), 6), Color.WHITE)
 	elif state == S.FIGHT:
-		var hint := "HOLD TO REEL" if not game.held else "REELING"
+		var hint := reel_prompt()
 		if game.tension > Fishing.SAFE_HIGH: hint = "EASE OFF!"
 		elif game.tension < Fishing.SAFE_LOW: hint = "SLACK!  REEL IN"
 		meter("%s    /    %.1f m" % [hint, game.distance], game.tension, true)
@@ -236,6 +236,20 @@ func drift_prompt() -> String:
 	if game.shallow(game.lure_yaw, game.distance): return "TOO SHALLOW    /    REEL IN"
 	if game.held: return "%.1f m    /    RETRIEVING" % game.distance
 	return "%.1f m    /    %s" % [game.distance, "WAIT OR REEL" if narrow else "WAIT OR HOLD TO RETRIEVE"]
+
+
+func reel_prompt() -> String:
+	if game.boost_strength() > 0: return "POWER REEL!"
+	if game.boost_ready(): return "REEL NOW!"
+	return "REELING" if game.held else "HOLD TO REEL"
+
+
+func boost_zone(bar: Rect2) -> void:
+	var start := bar.position + Vector2.RIGHT * bar.size.x * Fishing.BOOST_LOW
+	var size := Vector2(bar.size.x * (Fishing.BOOST_HIGH - Fishing.BOOST_LOW), bar.size.y)
+	draw_rect(Rect2(start, size), Color("ffcf5a"))
+	if game.boost_ready() or game.boost_strength() > 0:
+		draw_rect(Rect2(start, size).grow(3), Color.WHITE, false, 2.5)
 
 
 func draw_action(pos: Vector2) -> void:
@@ -264,6 +278,7 @@ func meter(message: String, fraction: float, fight: bool) -> void:
 	draw_rect(bar, Color("a64228") if fight else Color("ffffff40"))
 	if fight:
 		draw_rect(Rect2(513 + 414 * Fishing.SAFE_LOW, 726, 414 * (Fishing.SAFE_HIGH - Fishing.SAFE_LOW), 17), LIME)
+		boost_zone(bar)
 	else:
 		draw_rect(Rect2(513, 726, 414 * fraction, 17), LIME)
 	draw_rect(Rect2(509 + 414 * fraction, 720, 8, 29), Color.WHITE)
@@ -327,7 +342,7 @@ func draw_portrait() -> void:
 		if river.guide or river.paused:
 			draw_rect(Rect2(0, 0, w, h), Color("051612e4"))
 			text("HOW TO PLAY" if river.guide else "PAUSED", mid, h * 0.23, 82, LIME, DISPLAY, HORIZONTAL_ALIGNMENT_CENTER)
-			var steps := ["River left, seam ahead, lake right.", "Swipe the water to aim.", "Hold CAST for distance, release to throw.", "Tap on STRIKE to set the hook.", "Pulse REEL to keep tension in green.", "Swipe against a run with your other hand.", "Tap the lure or weather to switch."]
+			var steps := ["River left, seam ahead, lake right.", "Swipe the water to aim.", "Hold CAST for distance, release to throw.", "Tap on STRIKE to set the hook.", "Reel again in gold for a boost.", "Swipe against a run with your other hand.", "Tap the lure or weather to switch."]
 			for i in steps.size():
 				text(steps[i], mid, h * 0.35 + i * 71, 32, Color.WHITE, BODY, HORIZONTAL_ALIGNMENT_CENTER)
 		else:
@@ -371,7 +386,7 @@ func draw_portrait() -> void:
 			tab(Rect2(26, h - 422, w - 52, 134), INK)
 			var label := "RELEASE TO CAST"
 			if fight:
-				label = "EASE OFF!" if game.tension > Fishing.SAFE_HIGH else "REEL   /   %.1f m" % game.distance
+				label = "EASE OFF!" if game.tension > Fishing.SAFE_HIGH else "%s   /   %.1f m" % [reel_prompt(), game.distance]
 				if game.run > 0:
 					label = "RUN BLOCKED" if game.countering else ("COUNTER LEFT" if game.surge_side > 0 else "COUNTER RIGHT")
 			text(label, mid, h - 365, 39, Color.WHITE, DISPLAY, HORIZONTAL_ALIGNMENT_CENTER)
@@ -379,6 +394,7 @@ func draw_portrait() -> void:
 			var start := Fishing.SAFE_LOW if fight else 0.0
 			var end := Fishing.SAFE_HIGH if fight else game.power
 			draw_rect(Rect2(bar.position + Vector2.RIGHT * bar.size.x * start, Vector2(bar.size.x * (end - start), 24)), LIME)
+			if fight: boost_zone(bar)
 			draw_rect(Rect2(61 + bar.size.x * (game.tension if fight else game.power), h - 345, 10, 38), Color.WHITE)
 		elif game.state in [S.DRIFT, S.BITE, S.LOST]:
 			var label := drift_prompt()

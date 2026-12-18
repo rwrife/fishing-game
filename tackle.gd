@@ -132,8 +132,8 @@ func animate(river, dt: float, winding: bool) -> void:
 	var phase: float = t / Fishing.CAST_TIME[style] if state == S.CAST else 0.0
 	var flick := 0.0
 	if winding:
-		crank -= dt * (9.8 - game.tension * 2.8)
-		wrist += Vector2(4 * sin(crank), 4 * cos(crank))
+		crank -= dt * game.crank_speed()
+		wrist += Vector2(5 * sin(crank), 4 * cos(crank))
 	var holding := winding or state == S.FIGHT or (reach > 0 and state in [S.DRIFT, S.BITE])
 	reach = move_toward(reach, 1.0 if holding else 0.0, dt * 3.9)
 	windup = move_toward(windup, 1.0 if state == S.LOAD else 0.0, dt * (3.7 if state == S.LOAD else 5.2))
@@ -159,9 +159,10 @@ func animate(river, dt: float, winding: bool) -> void:
 		S.FIGHT:
 			var tug := game.run * 28.0 * sin(22 * clock)
 			var hook := 153.0 * exp(-t * 5.0)
+			var pump := game.boost_strength()
 			var side: float = river.steering * 172.0
-			wrist += Vector2(-100 + side * 0.45, -25 - hook + tug * 0.27)
-			target = Vector2(344 + side + 24 * sin(clock * 3.2), 110 + 35 * game.tension + tug - hook * 1.8)
+			wrist += Vector2(-100 + side * 0.45, -25 - hook + tug * 0.27 - 22 * pump)
+			target = Vector2(344 + side + 24 * sin(clock * 3.2), 110 + 35 * game.tension + tug - hook * 1.8 - 48 * pump)
 			strain = 0.17 + game.tension * 0.69 + 0.18 * game.run
 			scale_to = 1.09 + hook * 0.0014
 		S.LAND:
@@ -314,7 +315,7 @@ func draw_line(end: Vector3, contact: Vector3, phase: float) -> void:
 
 func animate_reel(root: Vector3, aim: Vector3, flick: float) -> void:
 	var axis := Basis.looking_at((aim - root).normalized(), Vector3.UP)
-	var roll := 0.19 + 0.039 * sin(clock * 1.7) - 0.46 * windup - 0.2 * flick
+	var roll := 0.13 + 0.027 * sin(clock * 1.7) - 0.27 * windup - 0.14 * flick
 	reel.transform = Transform3D(axis * Basis(Vector3.BACK, roll), root)
 	aim_arm(right, 1, -roll * 0.7)
 	var thumb_lift := 0.18 * flick - 0.09 * windup + 0.17 * reach
@@ -328,8 +329,8 @@ func animate_reel(root: Vector3, aim: Vector3, flick: float) -> void:
 		var point := reel.transform * handle.transform * Vector3(-0.027, 0.049, 0)
 		point += Vector3(-0.45, -0.31, 0.21) * open
 		# The paddle swivels around its axle inside the pinched fingers.
-		hand.transform = Transform3D(reel.basis * Basis(Vector3.RIGHT, 0.15 * sin(crank) - 0.26), point)
-		aim_arm(left, -1, 0.23 * cos(crank))
+		hand.transform = Transform3D(reel.basis * Basis(Vector3.RIGHT, 0.072 * sin(crank) - 0.18), point)
+		aim_arm(left, -1, 0.11 * cos(crank))
 		left.set_bone_pose_rotation(left.find_bone("Index1"), Quaternion(Vector3.BACK, 0.37 * open))
 		left.set_bone_pose_rotation(left.find_bone("Thumb1"), Quaternion(Vector3.BACK, -0.36 * open))
 
@@ -360,11 +361,17 @@ func aim_arm(bones: Skeleton3D, side: float, roll: float) -> void:
 	var along := (lower * lower + distance * distance - upper * upper) / (2 * distance)
 	var pole := Vector3(side * lerpf(0.65, 1.55, portrait), -1, 0).slide(direction).normalized()
 	var toward_elbow := direction * along + pole * sqrt(maxf(0, lower * lower - along * along))
-	var swing := Quaternion(rest, (frame.basis.inverse() * toward_elbow).normalized())
-	if swing.get_angle() > deg_to_rad(48):
-		swing = Quaternion(swing.get_axis(), deg_to_rad(48))
-	var wrist_turn := Quaternion(rest, roll * 0.28)
-	var forearm_turn := Quaternion(rest, roll * 0.72)
+	# Constrain deviation and flexion in the palm's own plane. The crank
+	# stays in the grip; the elbow, not the carpus, traces its orbit.
+	var radial := bones.get_bone_global_rest(bones.find_bone("Index1")).origin - bones.get_bone_global_rest(bones.find_bone("Pinky1")).origin
+	radial = radial.slide(rest).normalized()
+	var normal := rest.cross(radial)
+	var goal := (frame.basis.inverse() * toward_elbow).normalized()
+	var side_bend := 0.18 * tanh(goal.dot(radial) / 0.18)
+	var flex := 0.34 * tanh(goal.dot(normal) / 0.34)
+	var swing := Quaternion(rest, (rest + radial * side_bend + normal * flex).normalized())
+	var wrist_turn := Quaternion(rest, roll * 0.09)
+	var forearm_turn := Quaternion(rest, roll * 0.91)
 	var arm := frame.basis * Basis(swing * wrist_turn * forearm_turn)
 	var to_upper := (direction * distance - arm * rest * lower).normalized()
 	# Keep the entire sleeve opening beyond the lower or lateral frustum plane.
@@ -395,7 +402,7 @@ func support_anchor() -> Vector3:
 func support_fish(t: float) -> void:
 	var reach_in := 1.0 - smoothstep(-0.37, -0.04, t)
 	var belly := fish.transform * support_anchor() + Vector3(-0.26, -0.41, 0.24) * reach_in
-	var tilt := clampf(-fish.basis.x.normalized().y, -0.55, 0.15)
+	var tilt := clampf(-fish.basis.x.normalized().y * 0.45, -0.22, 0.12)
 	place(support, belly, Vector3.ZERO, tilt, 1, -0.14)
 	aim_arm(support.get_node("Skeleton3D"), -1, 0.31 - 0.34 * reach_in)
 

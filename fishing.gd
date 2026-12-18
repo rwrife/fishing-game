@@ -28,6 +28,9 @@ const SNAG_DISTANCE := 15.0
 const BITE_WINDOW := 1.45
 const SAFE_LOW := 0.27
 const SAFE_HIGH := 0.76
+const BOOST_LOW := 0.31
+const BOOST_HIGH := 0.52
+const BOOST_TIME := 0.46
 const MAX_YAW := 90.0
 const WEATHER_TIME := 85.0
 
@@ -58,6 +61,8 @@ var surge_side := 1
 var countering := false
 var danger := 0.0
 var control_time := 0.0
+var boost := 0.0
+var released_for := 0.0
 var species := 0
 var weight := 0.0
 var length_cm := 0
@@ -133,16 +138,31 @@ func jump_time() -> float:
 	return 0.22 + 0.005 * length_cm
 
 
+func boost_ready() -> bool:
+	return released_for >= 0.16 and tension >= BOOST_LOW and tension <= BOOST_HIGH
+
+
+func boost_strength() -> float:
+	if state != State.FIGHT or not held: return 0.0
+	return smoothstep(0.0, BOOST_TIME, boost)
+
+
+func crank_speed() -> float:
+	if state == State.DRIFT: return 13.4
+	return 13.2 - tension * 3.6 + 4.6 * boost_strength()
+
+
 func drift(delta: float) -> void:
 	# The river sweeps the lure past the point and slackens in the lake.
 	var point := Vector2.UP.rotated(deg_to_rad(lure_yaw)) * distance
 	var flow := (1.0 - smoothstep(-3.0, 7.0, point.x)) * (1.0 - smoothstep(25.0, 42.0, lure_yaw))
 	if flow > 0:
-		point += Vector2(0.68, -0.21) * flow * delta
+		var current := 0.66 + 0.34 * smoothstep(5.0, 16.0, -point.x)
+		point += Vector2(0.68, -0.21) * current * flow * delta
 		lure_yaw = rad_to_deg(Vector2.UP.angle_to(point))
 		distance = clampf(point.length(), minf(distance, MIN_CAST), reach(lure_yaw))
 	if held:
-		distance -= delta * 2.75
+		distance -= delta * 3.35
 
 
 func select_bait(index: int) -> void:
@@ -190,7 +210,14 @@ func action(down: bool) -> void:
 			control_time = 0.0
 			fighting_time = 0.0
 			countering = false
+			boost = 0.0
+			released_for = 0.0
 			enter(State.FIGHT)
+		State.FIGHT:
+			if boost_ready():
+				boost = BOOST_TIME
+				event.emit("boost")
+			released_for = 0.0
 		State.SHOW, State.LOST:
 			enter(State.READY)
 
@@ -267,6 +294,9 @@ func update(delta: float, steer: float) -> void:
 
 func fight(delta: float, steer: float) -> void:
 	fighting_time += delta
+	if not held:
+		released_for += delta
+		boost = 0.0
 	if age >= next_run:
 		surge_side = rng.randi_range(0, 1) * 2 - 1
 		if absf(fish_yaw) > 70:
@@ -298,7 +328,9 @@ func fight(delta: float, steer: float) -> void:
 	if controlled:
 		control_time += delta
 	if held:
-		distance -= delta * (3.9 if controlled else 1.15) / (1.0 + weight * 0.16)
+		var retrieve := 4.65 + 3.35 * boost_strength() if controlled else 1.15
+		distance -= delta * retrieve / (1.0 + weight * 0.16)
+		boost = maxf(0.0, boost - delta)
 	if run > 0 and not countering:
 		distance = minf(reach(fish_yaw), distance + delta * 0.96)
 	if distance <= LANDING_DISTANCE:

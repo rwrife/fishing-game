@@ -86,10 +86,32 @@ func check_shallows() -> void:
 	check(game.attraction(6, 65, 1, 0, 15) > game.attraction(6, 65, 1, 0, 22), "Crappie should prefer submerged timber over open lake")
 
 
+func check_power_reel() -> void:
+	var g := hook(72, 2, 0)
+	var start := g.distance
+	g.update(0.1, 0)
+	var normal := start - g.distance
+	g.action(false)
+	g.update(0.05, 0)
+	g.action(true)
+	check(g.boost_strength() == 0.0, "Rapid taps should not farm boosts")
+	g.tension = 0.6
+	g.action(false)
+	for i in 20: g.update(DT, 0)
+	check(g.boost_ready(), "Easing tension into gold should arm the next pull")
+	g.action(true)
+	start = g.distance
+	g.update(0.1, 0)
+	check(start - g.distance > normal * 1.5, "A timed pull should retrieve substantially more line")
+	for i in 30: g.update(DT, 0)
+	check(g.boost_strength() == 0.0, "Holding the reel must not sustain a boost")
+
+
 func _initialize() -> void:
 	check_current()
 	check_sizes()
 	check_shallows()
+	check_power_reel()
 	var game := Fishing.new()
 	check(game.attraction(0, -60, 0, 0) > game.attraction(0, -60, 2, 0), "Lure preference")
 	check(game.attraction(2, 70, 2, 2) > game.attraction(2, 70, 2, 0), "Weather preference")

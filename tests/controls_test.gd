@@ -34,6 +34,14 @@ func check_finger_lengths() -> void:
 				check(is_equal_approx(length, other), "%s stretches %s" % [pose.name, bone])
 
 
+func check_wrist(pose: Node3D) -> void:
+	var bones: Skeleton3D = pose.get_node("Skeleton3D")
+	var wrist := bones.get_bone_global_pose(bones.find_bone("Forearm")).origin
+	var elbow := bones.get_bone_global_pose(bones.find_bone("Elbow")).origin
+	var knuckle := bones.get_bone_global_pose(bones.find_bone("Middle1")).origin
+	check((wrist - knuckle).angle_to(elbow - wrist) < deg_to_rad(22), "%s bends too far from the palm" % pose.name)
+
+
 func check_sun() -> void:
 	var sun: DirectionalLight3D = river.get_node("Sun")
 	var g: Fishing = river.game
@@ -105,6 +113,7 @@ func check_landing() -> void:
 	g.distance = Fishing.LANDING_DISTANCE
 	g.fighting_time = 4
 	g.enter(S.LAND)
+	check(river.sounds.players.lift.playing, "Lifting a fish must play the dedicated splash")
 	var lure: Node3D = tackle.lures[g.bait]
 	for i in 78: river._process(1.0 / 60.0)
 	var hook: Vector3 = lure.global_transform * lure.hook
@@ -125,6 +134,8 @@ func check_landing() -> void:
 	check(tilt < 0.37, "The fish should tip onto the supporting palm before the other hand arrives")
 	check(g.state == S.SHOW and not tackle.rig.visible and tackle.support.visible and tackle.cradle.visible and not tackle.pinch.visible,
 		"Support a trout with two palms rather than a lip grip")
+	check_wrist(tackle.support)
+	check_wrist(tackle.cradle)
 	var moving := 0
 	for position in approach:
 		var gap := position.distance_to(approach.back()) * g.length_cm * 0.01
@@ -185,6 +196,10 @@ func run() -> void:
 	river._process(1.0 / 60.0)
 	check(g.state == S.FIGHT and g.held and g.countering, "Multi-touch counter and reel")
 	check(knob.signed_angle_to(handle.basis.y, Vector3.LEFT) > 0.0, "Reel must turn counterclockwise from the crank side")
+	for i in 34:
+		river._process(1.0 / 60.0)
+		check_wrist(river.tackle.grip)
+		check_wrist(river.tackle.hand)
 	river.toggle_pause()
 	var distance := g.distance
 	river._process(0.1)
