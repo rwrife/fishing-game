@@ -14,6 +14,8 @@ The original comparison follows a cast from start to catch: reference footage on
 
 Cast a little upstream in the river: the current carries your lure past cover, then slows as it reaches the lake. The power meter shows the predicted landing distance and the local limit: 8 m near the timber, up to 12 m straight upriver, 14 m at the seam and 24 m on the lake. An orange meter indicates shallow water.
 
+With a mouse, point at the water and hold the left button. The ring marks your target and the white marker sweeps back and forth. **Release in the gold band** to hit the ring. Less power lands short; more power casts beyond it. You can adjust your aim while charging.
+
 On the lake, aim beside the mossy stumps about 15 m out. Timber-loving fish feed here too. Only minnows swim in the very shallow water around your feet. If **Too shallow** appears, reel in and cast farther out.
 
 Listen in stereo to hear the upstream channel and the riffles by the rocks as you turn. Birds call from the trees, frogs answer near the bank, and water striders leave small ripples. An occasional bass may jump for an insect on the lake. These wild rises are separate from strikes on your line.
@@ -40,7 +42,7 @@ Open [the local game](http://127.0.0.1:8000/) in a WebGL 2 browser. The single-t
 | Aim or counter a run | Point at the water; move to either side to pan. A / D or arrows also turn. | Swipe the water |
 | Choose a lure before casting | 1–3, Q / E or mouse wheel | Tap the lure |
 | Change weather | W | Tap the weather |
-| Cast | Click to cast at the target, or hold and drag to adjust before release. Hold Space for a distance-based cast. | Hold **Cast**, aim with another finger, release |
+| Cast | Hold left click and release in gold, or hold Space for a distance-based cast | Hold **Cast**, aim with another finger, release |
 | Hook, reel or release a catch | Space or left click | Tap **Strike**, hold **Reel**, or tap to release |
 | Pause or mute | Esc / P or M | Tap the pause or speaker icon |
 
