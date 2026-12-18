@@ -32,7 +32,7 @@ static func model(scene: PackedScene) -> Node3D:
 		match str(part.name):
 			"metal":
 				mat.metallic = 0.79
-				mat.roughness = 0.26
+				mat.roughness = 0.32
 			"paint":
 				mat.metallic = 0.32
 				mat.roughness = 0.21

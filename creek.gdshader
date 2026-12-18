@@ -123,8 +123,10 @@ void fragment() {
 	if (impact < 3.6 || disturbance > 0.0) {
 		float power = clamp(splash_power, 0.2, 1.6);
 		float age = min(impact, 3.6);
-		vec2 delta = p - strike - velocity * age * 0.51;
-		float radius = length(delta + slope * (0.16 + age * 0.29));
+		vec2 delta = p - strike - velocity * age * 0.71;
+		vec2 wash = texture(surface, (delta + strike * 0.32) * 0.74 + slope * 0.21).rg - 0.5;
+		vec2 broken = delta + (slope + wash * 0.23) * (0.16 + age * 0.29);
+		float radius = length(broken);
 		float front = (0.15 + 1.67 * age / (1.0 + age * 0.38)) * (0.48 + power * 0.64);
 		float ring = radius - front;
 		float fade = (1.0 - smoothstep(0.06, 1.14 + power * 1.52, age)) * sqrt(power);
@@ -134,11 +136,14 @@ void fragment() {
 		float d = length(trail);
 		float wake = disturbance * exp(-d * 2.67);
 		slope += normalize(trail + 0.00001) * wake * sin(d * 32.0 - clock * 9.4) * 0.44;
-		float foam_radius = (0.15 + 0.49 * smoothstep(0.0, 0.57, age)) * power;
-		float churn = exp(-radius / foam_radius - 1.65 * age) * fade * 2.3 + wake * 0.68;
+		float foam_radius = (0.17 + 0.39 * smoothstep(0.0, 0.57, age)) * power;
+		vec2 churn_offset = (broken + wash * 0.31 * age) * vec2(0.86, 1.27);
+		float churn = exp(-length(churn_offset) / foam_radius - 1.65 * age) * fade * 2.3 + wake * 0.68;
 		vec2 bubbles = texture(surface, delta * 1.16 + slope * 0.58 + clock * 0.068).rg;
 		foam += smoothstep(0.47, 0.93, bubbles.x + churn * 0.3) * min(1.0, churn * 2.2) * (bubbles.y + 0.29);
-		foam += fade * exp(-abs(ring) * 21.0 - age * 1.74) * smoothstep(0.24, 0.78, bubbles.y);
+		foam += fade * exp(-abs(ring) * 18.0 - age * 1.9) * smoothstep(0.27, 0.82, bubbles.y + wash.x * 0.42);
+		foam += (1.0 - smoothstep(0.42, 0.82, power)) * (1.0 - smoothstep(0.03, 0.33, age))
+			* smoothstep(0.38, 0.75, bubbles.r) * exp(-radius * 4.5);
 	}
 
 	if (range_m < 4.7) {

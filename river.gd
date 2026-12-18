@@ -202,7 +202,7 @@ func on_event(key: String) -> void:
 		"load", "weather", "select":
 			sounds.play("click")
 			controls_age = 0
-		"drift": splash(0.35, Geo.polar(deg_to_rad(game.cast_yaw), 0.38))
+		"drift": splash(0.49, Geo.polar(deg_to_rad(game.cast_yaw), 0.92))
 		"bite":
 			splash(0.68)
 			sounds.play("bite")

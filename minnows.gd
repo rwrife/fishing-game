@@ -38,7 +38,7 @@ func animate(clock: float, hit: Vector3, age: float) -> void:
 		point += away * dart * 0.31
 		point.y = maxf(point.y - dart * 0.085, -0.08 - 0.5 * maxf(0, point.length() - 2.65))
 		heading += away * dart * 0.042 * (1.0 - smoothstep(0.24, 0.61, age))
-		var axis := Basis(Vector3.UP, atan2(-heading.z, heading.x))
-		axis = axis.rotated(axis.x, 0.23 * sin(3.24 * clock + i * 2.23))
+		var axis := Basis.looking_at(heading.normalized(), Vector3.UP) * Basis(Vector3.UP, PI / 2)
+		axis = axis.rotated(axis.x, 0.32 * sin(3.24 * clock + i * 2.23))
 		var length := 0.086 + 0.026 * sin(i * 3.72)
 		multimesh.set_instance_transform(i, Transform3D(axis.scaled(Vector3.ONE * length), point))

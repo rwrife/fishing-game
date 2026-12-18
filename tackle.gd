@@ -33,6 +33,7 @@ var hand: Node3D = preload("res://art/wind.glb").instantiate()
 var pinch: Node3D = preload("res://art/pinch.glb").instantiate()
 var support: Node3D = preload("res://art/support.glb").instantiate()
 var fish := Fish.new()
+var lifted := Transform3D.IDENTITY
 @onready var blank: Skeleton3D = rod.get_node("Skeleton3D")
 @onready var spool: MeshInstance3D = reel.get_node("spool")
 @onready var traveler: MeshInstance3D = reel.get_node("traveler")
@@ -104,10 +105,12 @@ func animate(river, dt: float, winding: bool) -> void:
 	var presenting := state == S.SHOW or (state == S.LAND and t >= 1.34)
 	rig.visible = not presenting
 	pinch.visible = presenting
-	support.visible = presenting
+	support.visible = presenting or (state == S.LAND and t >= 0.97)
 	fish.visible = state in [S.FIGHT, S.LAND, S.SHOW]
 	if state == S.BITE or fish.visible:
 		fish.set_species(game.species)
+	if state == S.FIGHT:
+		lifted = Transform3D.IDENTITY
 	if fish.visible:
 		fish.animate(clock, presenting)
 	if presenting:
@@ -146,28 +149,29 @@ func animate(river, dt: float, winding: bool) -> void:
 			scale_to = 1.06
 			if state == S.BITE:
 				target += Vector2(42, 73 + 37 * sin(31 * t))
-				strain = 0.57
+				strain = 0.34
 		S.FIGHT:
 			var tug := game.run * 28.0 * sin(22 * clock)
 			var hook := 153.0 * exp(-t * 5.0)
 			var side: float = river.steering * 172.0
 			wrist += Vector2(-100 + side * 0.45, -25 - hook + tug * 0.27)
-			target = Vector2(420 + side + 24 * sin(clock * 3.2), 110 + 35 * game.tension + tug - hook * 1.8)
+			target = Vector2(344 + side + 24 * sin(clock * 3.2), 110 + 35 * game.tension + tug - hook * 1.8)
 			strain = 0.17 + game.tension * 0.69 + 0.18 * game.run
 			scale_to = 1.09 + hook * 0.0014
 		S.LAND:
 			var lift := smoothstep(0, 0.77, t)
-			wrist += Vector2(225, -256) * lift
+			wrist += Vector2(138, -256) * lift
 			target += Vector2(198, -622) * lift
 			strain = 0.78 * (1 - lift)
-			var lower := smoothstep(1.01, 1.29, t)
-			wrist += Vector2(246, 553) * lower
+			var lower := smoothstep(1.16, 1.34, t)
+			wrist += Vector2(60, 643) * lower
 			target += Vector2(1110, 736) * lower
 			scale_to += 0.37 * lower
 	if state in [S.DRIFT, S.FIGHT]:
 		wrist += Vector2(-34, -58) * reach
 		target += Vector2(85, -48) * reach
 	wrist.x = lerpf(720, wrist.x, framing)
+	wrist.y -= 104.0 * (1.0 - smoothstep(0.27, 0.63, framing))
 	target.x = lerpf(720, target.x, framing)
 	var response := 1 - exp(-dt * (25.0 if state in [S.CAST, S.LAND] else 12.0))
 	butt = butt.lerp(wrist, response)
@@ -178,6 +182,8 @@ func animate(river, dt: float, winding: bool) -> void:
 	animate_reel(root, aim, flick)
 	var end := animate_rod(water, strain, phase, dt)
 	var contact := animate_bait(end, water, phase, river.last_burst)
+	if support.visible:
+		support_fish(t - 1.34)
 	draw_line(end, contact, phase)
 
 
@@ -209,12 +215,14 @@ func animate_bait(end: Vector3, water: Vector3, phase: float, burst: float) -> V
 			place(fish, contact, Vector3.RIGHT, tilt * game.surge_side, game.length_cm * 0.01, turn + 0.24 * sin(t * 7))
 	elif state == S.LAND and not pinch.visible:
 		var lift := smoothstep(0, 0.86, t)
-		var landing := Vector2(427 + sin(t * 5.8) * 84, 207 + cos(t * 8.0) * 48)
+		var landing := Vector2(472 + sin(t * 5.8) * 63, 191 + cos(t * 8.0) * 30)
 		if game.landing_style == 1:
 			landing = Vector2(520 + sin(t * 7.5) * 120, 268 + sin(t * 5) * 75)
 		landing.x = lerpf(720, landing.x, framing)
-		landing.y += smoothstep(1.03, 1.5, t) * 750
-		contact = water.lerp(Geo.ray(landing, 0.74), lift)
+		var take := smoothstep(0.98, 1.34, t)
+		landing = landing.lerp(Vector2(720 + framing * 115, 230), take)
+		var depth := lerpf(maxf(0.74, game.length_cm * 0.0175), 0.6 / minf(1.0, framing * 1.72), take)
+		contact = water.lerp(Geo.ray(landing, depth), lift)
 	for i in lures.size():
 		lures[i].visible = i == game.bait and show_lure
 		if lures[i].visible:
@@ -222,7 +230,9 @@ func animate_bait(end: Vector3, water: Vector3, phase: float, burst: float) -> V
 			if state == S.LAND and not pinch.visible:
 				var lip := lures[i].transform * lures[i].hook
 				var kick := sin(clock * 14 + 0.85 * sin(t * 8.6)) * (0.22 + 0.16 * sin(t * 12.1))
-				place(fish, lip, Vector3.RIGHT, -PI / 2 + kick, game.length_cm * 0.01, 0.59 * sin(clock * 7.2 - kick))
+				var take := smoothstep(0.98, 1.34, t)
+				place(fish, lip, Vector3.RIGHT, lerpf(-PI / 2 + kick, -0.51, take), game.length_cm * 0.01, 0.59 * sin(clock * 7.2 - kick) * (1.0 - take))
+				lifted = fish.transform
 	return contact
 
 
@@ -232,7 +242,7 @@ func animate_rod(water: Vector3, strain: float, phase: float, dt: float) -> Vect
 	var pull := reel.transform.affine_inverse() * water
 	var target := Vector2(0, -0.057 - 0.035 * windup)
 	if strain > 0:
-		target += Vector2(pull.x, pull.y).normalized() * strain * 1.05
+		target += Vector2(pull.x, pull.y).normalized() * strain * 0.86
 	if game.state == S.CAST:
 		var lag := Vector2(0.44, 0.52) if game.cast_style != 2 else Vector2(0.78, 0.09)
 		target += lag * sin(phase * TAU * 2.0) * (1.0 - smoothstep(0.12, 0.55, phase))
@@ -244,7 +254,7 @@ func animate_rod(water: Vector3, strain: float, phase: float, dt: float) -> Vect
 	var axis := Vector3(bend.y, -bend.x, 0).normalized()
 	var last := 0.0
 	for i in range(2, stations.size()):
-		var angle := bend.length() * pow(float(i - 1) / (stations.size() - 2), 2.25)
+		var angle := bend.length() * pow(float(i - 1) / (stations.size() - 2), 1.52)
 		blank.set_bone_pose_rotation(stations[i], Quaternion(axis, angle - last) if not axis.is_zero_approx() else Quaternion.IDENTITY)
 		last = angle
 	return reel.transform * blank.get_bone_global_pose(guides.back()).origin
@@ -332,6 +342,14 @@ func aim_arm(bones: Skeleton3D, side: float, roll: float) -> void:
 	var forearm_turn := Quaternion(rest, roll * 0.72)
 	var arm := frame.basis * Basis(swing * wrist_turn * forearm_turn)
 	var to_upper := (direction * distance - arm * rest * lower).normalized()
+	# Keep the entire sleeve opening beyond the lower or lateral frustum plane.
+	var edge := Vector3(side, 0, framing * Geo.CENTER.x / Geo.FOCAL) if framing < 0.78 else Vector3(0, -1, Geo.CENTER.y / Geo.FOCAL)
+	edge = edge.normalized()
+	var elbow_point := wrist + arm * rest * lower
+	var clearance := (0.11 - elbow_point.dot(edge)) / upper
+	if to_upper.dot(edge) < clearance:
+		var cosine := minf(clearance, 1.0)
+		to_upper = edge * cosine + to_upper.slide(edge).normalized() * sqrt(1.0 - cosine * cosine)
 	var hinge := Quaternion(rest, (arm.inverse() * to_upper).normalized())
 	bones.set_bone_pose_rotation(bones.find_bone("Carpus"), Quaternion.IDENTITY.slerp(swing * wrist_turn, 0.5))
 	bones.set_bone_pose_rotation(forearm, swing * wrist_turn)
@@ -340,17 +358,31 @@ func aim_arm(bones: Skeleton3D, side: float, roll: float) -> void:
 	bones.set_bone_pose_rotation(bones.find_bone("Fold"), Quaternion.IDENTITY.slerp(hinge, 0.5))
 
 
+func support_fish(t: float) -> void:
+	var reach_in := 1.0 - smoothstep(-0.37, -0.04, t)
+	var belly := fish.transform * fish.belly_anchor() + Vector3(-0.26, -0.41, 0.24) * reach_in
+	var tilt := clampf(-fish.basis.x.normalized().y, -0.55, 0.15)
+	place(support, belly, Vector3.ZERO, tilt, 1, -0.14)
+	aim_arm(support.get_node("Skeleton3D"), -1, 0.31 - 0.34 * reach_in)
+
+
 func present(t: float) -> void:
 	var pose := game.landing_style
 	var up := 1.0 - smoothstep(0.0, 0.56, t)
 	var center := Vector2(715, 321) if pose == 0 else Vector2(722, 339)
-	center += Vector2(7 * sin(clock * 2.4), up * 771 + sin(clock * 3.0) * 8)
+	center += Vector2(7 * sin(clock * 2.4), sin(clock * 3.0) * 8)
 	var settle := sin(17 * t) * exp(-3.4 * t)
 	var angle := sin(clock * 1.9) * 0.045 + 0.16 * settle - 0.14 * up - (0.23 if pose == 0 else 0.04)
 	var size := game.length_cm * 0.01
 	var depth := (0.29 + 0.79 * size) / minf(1.0, framing * 1.59)
+	if framing > 0.64:
+		depth = lerpf(depth, minf(depth, 0.63), smoothstep(0.64, 0.9, framing))
 	place(fish, Geo.ray(center, depth), Vector3(0.5, 0, 0), angle, size, 0.16 * sin(clock * 1.64))
-	place(pinch, fish.transform * fish.lip_anchor(), Vector3.ZERO, -angle * 0.28, 1, 0.04)
-	place(support, fish.transform * fish.belly_anchor(), Vector3.ZERO, angle, 1, -0.14)
+	# Turn the suspended fish into the hands without a cut or a change of scale.
+	if up > 0 and lifted != Transform3D.IDENTITY:
+		fish.transform = lifted.interpolate_with(fish.transform, smoothstep(0.0, 0.41, t))
+	var take := 1.0 - smoothstep(0.0, 0.29, t)
+	var jaw := fish.transform * fish.lip_anchor() + Vector3(0.35, -0.46, 0.27) * take
+	place(pinch, jaw, Vector3.ZERO, -angle * 0.28, 1, 0.04)
 	aim_arm(pinch.get_node("Skeleton3D"), 1, -0.24 + up * 0.23)
-	aim_arm(support.get_node("Skeleton3D"), -1, 0.31 - up * 0.34)
+	support_fish(t)
