@@ -167,7 +167,7 @@ func draw_help() -> void:
 	center("HOW TO PLAY" if river.guide else "PAUSED", 139, 86, Color.WHITE, DISPLAY)
 	var hints := [
 		["LOOK", "Swipe the water" if river.mobile else "Move to the left or right edge to pan, or use A / D."],
-		["CAST", "Hold CAST for distance. Release to throw." if river.mobile else "Click where you want to cast, or hold Space for distance."],
+		["CAST", "Hold CAST for distance. Release to throw." if river.mobile else "Aim, hold left click, then release in gold. Or hold Space."],
 		["HOOK", "When STRIKE flashes, tap again to set the hook."],
 		["REEL", "Release to lower tension. Reel again in gold for a boost."],
 		["COUNTER", "Swipe against runs while reeling." if river.mobile else "Steer against runs with A / D while reeling."],
@@ -277,14 +277,22 @@ func draw_bait() -> void:
 
 
 func cast_meter(panel: Rect2) -> void:
-	var power := game.aim_power()
-	var distance := game.aim_distance()
+	var charging := game.state == S.LOAD
+	var aimed := game.mouse_target != Vector2.ZERO
+	var power := game.power if charging else game.aim_power()
+	var distance := game.release_distance()
 	var limit := game.reach(game.aim_yaw())
 	var color := HOT if game.shallow(game.aim_yaw(), distance) else LIME
 	var left := panel.position.x + 32
 	var y := panel.position.y + 35
 	var right := panel.end.x - 32
-	var label := "RELEASE TO CAST" if game.state == S.LOAD else ("HOLD CAST" if river.mobile else "CLICK TO CAST")
+	var label := "RELEASE TO CAST" if charging else ("HOLD CAST" if river.mobile else "HOLD TO CAST")
+	var hint := "SWIPE TO AIM" if river.mobile else "EDGE TO PAN"
+	if aimed and charging:
+		label = "RELEASE NOW!" if game.on_target() else "RELEASE IN GOLD"
+		hint = "TARGET   %.1f m" % game.aim_distance()
+	elif not river.mobile and not aimed:
+		hint = "A / D TO AIM" if charging else "HOLD SPACE"
 	tab(panel, INK)
 	text("POWER   %d%%" % roundi(100 * power), left, y, 27, color, BOLD)
 	text("%.1f / %.1f m" % [distance, limit], right, y, 31, Color.WHITE, DISPLAY, HORIZONTAL_ALIGNMENT_RIGHT)
@@ -293,11 +301,14 @@ func cast_meter(panel: Rect2) -> void:
 	draw_rect(Rect2(bar.position, Vector2(bar.size.x * power, bar.size.y)), color)
 	for i in range(1, 4):
 		draw_rect(Rect2(left + bar.size.x * i / 4, bar.position.y, 2, bar.size.y), INK)
+	if aimed:
+		var start := maxf(0, game.aim_power() - Fishing.AIM_TOLERANCE)
+		var end := minf(1, game.aim_power() + Fishing.AIM_TOLERANCE)
+		var zone := Rect2(left + bar.size.x * start, bar.position.y - 3, bar.size.x * (end - start), bar.size.y + 6)
+		draw_rect(zone, Color("ffbf37"))
+		draw_rect(zone, Color.WHITE if charging and game.on_target() else DARK, false, 2)
 	draw_rect(Rect2(left + bar.size.x * power - 3, y + 8, 6, 22), Color.WHITE)
-	text(label, left, y + 56, 21, Color.WHITE, BOLD)
-	var hint := "SWIPE TO AIM" if river.mobile else "EDGE TO PAN"
-	if not river.mobile and game.mouse_target == Vector2.ZERO:
-		hint = "A / D TO AIM" if game.state == S.LOAD else "HOLD SPACE"
+	text(label, left, y + 56, 21, LIME if charging and game.on_target() else Color.WHITE, BOLD)
 	text(hint, right, y + 56, 21, SOFT, BOLD, HORIZONTAL_ALIGNMENT_RIGHT)
 
 

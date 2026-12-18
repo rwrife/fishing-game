@@ -53,10 +53,15 @@ func check_mouse_aim() -> void:
 	for i in 36: river._process(1.0 / 60.0)
 	target = river.project(g.aim_yaw(), g.aim_distance())
 	check(target.distance_to(second) < 1 and g.yaw == 0, "Dragging during a cast must keep the target under the mouse")
-	check(absf(g.aim_distance() - range_at_press) < 0.01, "A stationary pointer should keep the power meter steady")
+	check(absf(g.aim_distance() - range_at_press) < 0.01, "A stationary pointer should keep the target steady")
+	check(not g.on_target() and g.release_distance() > g.aim_distance(), "Mouse aim must not set cast power automatically")
+	for i in 120:
+		if g.on_target(): break
+		river._process(1.0 / 60.0)
+	check(g.on_target(), "The returning power marker should reach the selected distance")
 	mouse_button(second, false)
 	check(g.state == S.CAST and river.project(g.cast_yaw, g.cast_distance).distance_to(second) < 1,
-		"The released cast must land on the displayed point")
+		"A release in gold must land on the displayed point")
 	var bearing := g.cast_yaw
 	move_mouse(Vector2(5, 380))
 	river._process(0.05)

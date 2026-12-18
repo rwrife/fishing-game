@@ -227,8 +227,6 @@ func aim_mouse() -> void:
 	if ray.y < 0:
 		distance = clampf(camera.global_position.y * Vector2(ray.x, ray.z).length() / -ray.y, Fishing.MIN_CAST, limit)
 	game.mouse_target = Vector2(angle, distance)
-	if game.state == S.LOAD:
-		game.power = game.aim_power()
 
 
 func on_event(key: String) -> void:

@@ -25,6 +25,7 @@ const SPECIES := [
 ]
 const CAST_TIME := [0.76, 0.91, 0.63]
 const MIN_CAST := 3.4
+const AIM_TOLERANCE := 0.055
 const LANDING_DISTANCE := 2.85
 const LANDING_TIME := 2.52
 const GRAVEL_APRON := 4.0
@@ -50,6 +51,7 @@ var weather := Weather.FAIR
 var weather_time := 0.0
 var held := false
 var power := 0.0
+var charge_start := 0.0
 var mouse_target := Vector2.ZERO # World bearing in degrees and range in metres.
 var cast_yaw := 0.0
 var lure_yaw := 0.0
@@ -158,6 +160,15 @@ func aim_power() -> float:
 	return inverse_lerp(MIN_CAST, reach(aim_yaw()), aim_distance())
 
 
+func on_target() -> bool:
+	return mouse_target != Vector2.ZERO and absf(power - aim_power()) <= AIM_TOLERANCE
+
+
+func release_distance() -> float:
+	if state != State.LOAD or on_target(): return aim_distance()
+	return lerpf(MIN_CAST, reach(aim_yaw()), power)
+
+
 func line_yaw() -> float:
 	if state in [State.FIGHT, State.LAND]: return fish_yaw
 	if state in [State.DRIFT, State.BITE]: return lure_yaw
@@ -224,13 +235,14 @@ func action(down: bool) -> void:
 	if not down:
 		if state == State.LOAD:
 			cast_yaw = aim_yaw()
-			cast_distance = aim_distance()
+			cast_distance = release_distance()
 			distance = cast_distance
 			enter(State.CAST)
 		return
 	match state:
 		State.READY:
-			power = 0.38
+			charge_start = 0.0 if mouse_target != Vector2.ZERO else 0.38
+			power = charge_start
 			cast_style = (cast_style + rng.randi_range(1, 2)) % 3
 			enter(State.LOAD)
 		State.BITE:
@@ -292,8 +304,7 @@ func update(delta: float, steer: float) -> void:
 		yaw = clampf(yaw + steer * 74.0 * delta, -MAX_YAW, MAX_YAW)
 	match state:
 		State.LOAD:
-			if mouse_target == Vector2.ZERO:
-				power = 1.0 - absf(fposmod(0.38 + age * 0.9, 2.0) - 1.0)
+			power = 1.0 - absf(fposmod(charge_start + age * 0.9, 2.0) - 1.0)
 		State.CAST:
 			if age >= CAST_TIME[cast_style]:
 				interest = 0.0

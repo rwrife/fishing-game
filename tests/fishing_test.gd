@@ -150,13 +150,20 @@ func check_range() -> void:
 	check(is_equal_approx(g.aim_power(), 1.0) and shown > g.reach(-45), "Full power should reach farther up the channel than across the timber")
 	g.action(false)
 	check(is_equal_approx(g.cast_distance, shown), "The meter must predict the actual upstream cast")
-	g.enter(S.READY)
-	g.mouse_target = Vector2(65, 15)
-	check(is_equal_approx(lerpf(Fishing.MIN_CAST, g.reach(65), g.aim_power()), 15.0), "Mouse power must use the target's local reach")
-	g.action(true)
-	g.update(0.8, 0)
-	g.action(false)
-	check(g.cast_distance == 15 and g.cast_yaw == 65, "Holding the mouse must not charge away from the chosen target")
+	for seconds in [0.0, 0.3, 0.64, 1.0]:
+		g.enter(S.READY)
+		g.mouse_target = Vector2(65, 15)
+		g.action(true)
+		g.update(seconds, 0)
+		shown = g.release_distance()
+		g.action(false)
+		check(g.cast_yaw == 65 and is_equal_approx(g.cast_distance, shown), "Release must keep the bearing and use the meter's prediction")
+		if seconds < 0.64:
+			check(g.cast_distance < 15, "An underpowered cast must land short")
+		elif seconds == 0.64:
+			check(g.cast_distance == 15, "Releasing within the gold band must land on target")
+		else:
+			check(g.cast_distance > 15 and g.cast_distance <= g.reach(65), "An overpowered cast should pass the target but stay in range")
 
 
 func _initialize() -> void:
